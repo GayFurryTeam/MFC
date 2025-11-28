@@ -1,0 +1,10 @@
+{
+    "features": {
+        "memeModeration": false,
+        "associationGame": true,
+        "farewellMessages": true,
+        "dynamicChannelName": true,
+        "autoTagRole": true,
+        "inviteLogging": true
+    }
+}
