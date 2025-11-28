@@ -1,8 +1,6 @@
 [phases.setup]
 nixPkgs = ["nodejs_20"]
 
-[phases.build]
-cmds = ["npm ci"]
 
 [start]
 cmd = "npm start"
