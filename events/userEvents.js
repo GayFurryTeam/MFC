@@ -1,6 +1,18 @@
 const { Events, AttachmentBuilder } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
 const Logger = require('../utils/logger');
+const fs = require('fs');
+const path = require('path');
+
+function getConfig() {
+    try {
+        const configPath = path.join(__dirname, '../config.json');
+        const configFile = fs.readFileSync(configPath, 'utf8');
+        return JSON.parse(configFile);
+    } catch (error) {
+        return { features: {}, channels: {} };
+    }
+}
 
 module.exports = [
     // --- User Update ---
@@ -37,12 +49,12 @@ module.exports = [
                         guild,
                         'Юзернейм змінено',
                         `Користувач <@${newUser.id}> змінив юзернейм.`,
-                        0xFFA500,
+                        0xFFA500, // Orange
                         [
                             { name: 'Старий', value: oldUser.username, inline: true },
                             { name: 'Новий', value: newUser.username, inline: true }
                         ],
-                        { channelId: '1444770285470355486' }
+                        { channelId: getConfig().channels.userLogs }
                     );
                 }
 
@@ -52,12 +64,12 @@ module.exports = [
                         guild,
                         'Ім\'я відображення змінено',
                         `Користувач <@${newUser.id}> змінив глобальне ім'я.`,
-                        0xFFA500,
+                        0xFFA500, // Orange
                         [
                             { name: 'Старе', value: oldUser.globalName || '*Не встановлено*', inline: true },
                             { name: 'Нове', value: newUser.globalName || '*Не встановлено*', inline: true }
                         ],
-                        { channelId: '1444770285470355486' }
+                        { channelId: getConfig().channels.userLogs }
                     );
                 }
 
@@ -73,7 +85,7 @@ module.exports = [
                         guild,
                         'Аватар змінено',
                         `Користувач <@${newUser.id}> змінив аватар.`,
-                        0xFFA500,
+                        0xFFA500, // Orange
                         [
                             { name: 'Користувач', value: `${newUser.tag} (${newUser.id})` }
                         ],
@@ -81,7 +93,7 @@ module.exports = [
                             files: [oldAttachment, newAttachment],
                             thumbnail: 'attachment://old_avatar.png',
                             image: 'attachment://new_avatar.png',
-                            channelId: '1444770285470355486'
+                            channelId: getConfig().channels.userLogs
                         }
                     );
                 }
@@ -112,7 +124,7 @@ module.exports = [
                         { name: 'Учасник', value: `${newMember.user.tag} (${newMember.id})` },
                         { name: 'Додані ролі', value: addedRoles.map(r => `<@&${r.id}>`).join(', ') }
                     ],
-                    { channelId: '1444770285470355486' }
+                    { channelId: getConfig().channels.userLogs }
                 );
             }
 
@@ -126,7 +138,7 @@ module.exports = [
                         { name: 'Учасник', value: `${newMember.user.tag} (${newMember.id})` },
                         { name: 'Прибрані ролі', value: removedRoles.map(r => `<@&${r.id}>`).join(', ') }
                     ],
-                    { channelId: '1444770285470355486' }
+                    { channelId: getConfig().channels.userLogs }
                 );
             }
 
@@ -142,7 +154,7 @@ module.exports = [
                         { name: 'Старий нікнейм', value: oldMember.nickname || '*Немає (Ім\'я користувача)*', inline: true },
                         { name: 'Новий нікнейм', value: newMember.nickname || '*Немає (Ім\'я користувача)*', inline: true }
                     ],
-                    { channelId: '1444770285470355486' }
+                    { channelId: getConfig().channels.userLogs }
                 );
             }
         },
@@ -172,7 +184,7 @@ module.exports = [
                         { name: 'Старий статус', value: oldState || '*Пусто*', inline: true },
                         { name: 'Новий статус', value: newState || '*Пусто*', inline: true }
                     ],
-                    { channelId: '1444770285470355486' }
+                    { channelId: getConfig().channels.userLogs }
                 );
             }
         },

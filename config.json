@@ -6,5 +6,9 @@
         "dynamicChannelName": true,
         "autoTagRole": true,
         "inviteLogging": true
+    },
+    "channels": {
+        "serverLogs": "1440728304922525728",
+        "userLogs": "1444770285470355486"
     }
 }
