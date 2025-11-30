@@ -24,10 +24,21 @@ if (fs.existsSync(eventsPath)) {
     for (const file of eventFiles) {
         const filePath = path.join(eventsPath, file);
         const event = require(filePath);
-        if (event.once) {
-            client.once(event.name, (...args) => event.execute(...args));
+
+        if (Array.isArray(event)) {
+            for (const e of event) {
+                if (e.once) {
+                    client.once(e.name, (...args) => e.execute(...args));
+                } else {
+                    client.on(e.name, (...args) => e.execute(...args));
+                }
+            }
         } else {
-            client.on(event.name, (...args) => event.execute(...args));
+            if (event.once) {
+                client.once(event.name, (...args) => event.execute(...args));
+            } else {
+                client.on(event.name, (...args) => event.execute(...args));
+            }
         }
     }
 }

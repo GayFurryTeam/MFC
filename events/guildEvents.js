@@ -1,0 +1,177 @@
+const { Events } = require('discord.js');
+const Logger = require('../utils/logger');
+const fs = require('fs');
+const path = require('path');
+const { moderateMemeChannel, moderateAssociationGame } = require('../services/moderationService');
+
+function getConfig() {
+    try {
+        const configPath = path.join(__dirname, '../config.json');
+        const configFile = fs.readFileSync(configPath, 'utf8');
+        return JSON.parse(configFile);
+    } catch (error) {
+        return { features: { inviteLogging: true } };
+    }
+}
+
+module.exports = [
+    // --- Invites ---
+    {
+        name: Events.InviteCreate,
+        execute: async (invite) => {
+            const config = getConfig();
+            if (config.features.inviteLogging === false) return;
+
+            await Logger.log(
+                invite.guild,
+                'Invite Created',
+                `Invite created by ${invite.inviter?.tag || 'Unknown'}`,
+                0x00FF00, // Green
+                [
+                    { name: 'Code', value: invite.code, inline: true },
+                    { name: 'Channel', value: `<#${invite.channel.id}>`, inline: true },
+                    { name: 'Expires At', value: invite.expiresAt ? `<t:${Math.floor(invite.expiresAt.getTime() / 1000)}:R>` : 'Never', inline: true },
+                    { name: 'Max Uses', value: invite.maxUses > 0 ? `${invite.maxUses}` : 'Infinite', inline: true }
+                ]
+            );
+        },
+    },
+    {
+        name: Events.InviteDelete,
+        execute: async (invite) => {
+            const config = getConfig();
+            if (config.features.inviteLogging === false) return;
+
+            await Logger.log(
+                invite.guild,
+                'Invite Deleted',
+                `Invite ${invite.code} was deleted.`,
+                0xFF0000, // Red
+                [
+                    { name: 'Code', value: invite.code, inline: true },
+                    { name: 'Channel', value: `<#${invite.channel.id}>`, inline: true }
+                ]
+            );
+        },
+    },
+
+    // --- Messages ---
+    {
+        name: Events.MessageCreate,
+        execute: async (message) => {
+            if (message.author.bot) return;
+
+            // Feature: Meme Channel Moderation
+            const deletedMeme = await moderateMemeChannel(message);
+            if (deletedMeme) return;
+
+            // Feature: Association Game
+            await moderateAssociationGame(message);
+        },
+    },
+    {
+        name: Events.MessageDelete,
+        execute: async (message) => {
+            if (message.partial) return; // Cannot fetch content of partial messages
+            if (message.author.bot) return;
+
+            await Logger.log(
+                message.guild,
+                'Повідомлення видалено',
+                `Повідомлення від <@${message.author.id}> було видалено в каналі <#${message.channel.id}>.`,
+                0xFF0000, // Red
+                [
+                    { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
+                    { name: 'Вміст', value: message.content || '[Вкладення/Без тексту]' }
+                ]
+            );
+        },
+    },
+    {
+        name: Events.MessageUpdate,
+        execute: async (oldMessage, newMessage) => {
+            if (oldMessage.partial || newMessage.partial) return;
+            if (newMessage.author.bot) return;
+            if (oldMessage.content === newMessage.content) return; // Ignore non-content updates (e.g. embeds)
+
+            await Logger.log(
+                newMessage.guild,
+                'Повідомлення відредаговано',
+                `Повідомлення від <@${newMessage.author.id}> було змінено в каналі <#${newMessage.channel.id}>.`,
+                0xFFA500, // Orange
+                [
+                    { name: 'Автор', value: `${newMessage.author.tag} (${newMessage.author.id})`, inline: true },
+                    { name: 'Було', value: oldMessage.content || '[Пусто]' },
+                    { name: 'Стало', value: newMessage.content || '[Пусто]' }
+                ]
+            );
+        },
+    },
+
+    // --- Roles ---
+    {
+        name: Events.GuildRoleCreate,
+        execute: async (role) => {
+            await Logger.log(
+                role.guild,
+                'Роль створено',
+                `Нова роль **${role.name}** була створена.`,
+                0x00FF00, // Green
+                [
+                    { name: 'Назва', value: role.name, inline: true },
+                    { name: 'ID', value: role.id, inline: true },
+                    { name: 'Колір', value: role.hexColor, inline: true },
+                    { name: 'Hoist', value: role.hoist ? 'Так' : 'Ні', inline: true },
+                    { name: 'Mentionable', value: role.mentionable ? 'Так' : 'Ні', inline: true }
+                ],
+                { channelId: '1440728304922525728' }
+            );
+        },
+    },
+    {
+        name: Events.GuildRoleDelete,
+        execute: async (role) => {
+            await Logger.log(
+                role.guild,
+                'Роль видалено',
+                `Роль **${role.name}** була видалена.`,
+                0xFF0000, // Red
+                [
+                    { name: 'Назва', value: role.name, inline: true },
+                    { name: 'ID', value: role.id, inline: true }
+                ],
+                { channelId: '1440728304922525728' }
+            );
+        },
+    },
+    {
+        name: Events.GuildRoleUpdate,
+        execute: async (oldRole, newRole) => {
+            const changes = [];
+
+            if (oldRole.name !== newRole.name) {
+                changes.push({ name: 'Назва', value: `\`${oldRole.name}\` -> \`${newRole.name}\`` });
+            }
+            if (oldRole.hexColor !== newRole.hexColor) {
+                changes.push({ name: 'Колір', value: `\`${oldRole.hexColor}\` -> \`${newRole.hexColor}\`` });
+            }
+            if (oldRole.hoist !== newRole.hoist) {
+                changes.push({ name: 'Відображається окремо', value: `\`${oldRole.hoist ? 'Так' : 'Ні'}\` -> \`${newRole.hoist ? 'Так' : 'Ні'}\`` });
+            }
+            if (oldRole.mentionable !== newRole.mentionable) {
+                changes.push({ name: 'Можна згадувати', value: `\`${oldRole.mentionable ? 'Так' : 'Ні'}\` -> \`${newRole.mentionable ? 'Так' : 'Ні'}\`` });
+            }
+
+            if (changes.length > 0) {
+                await Logger.log(
+                    newRole.guild,
+                    'Роль оновлено',
+                    `Роль <@&${newRole.id}> була оновлена.`,
+                    0xFFA500, // Orange
+                    changes,
+                    { channelId: '1440728304922525728' }
+                );
+            }
+        },
+    }
+];
