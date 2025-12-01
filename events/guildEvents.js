@@ -2,7 +2,7 @@ const { Events } = require('discord.js');
 const Logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
-const { moderateMemeChannel, moderateAssociationGame } = require('../services/moderationService');
+const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage } = require('../services/moderationService');
 const countingService = require('../services/countingService');
 
 function getConfig() {
@@ -99,6 +99,11 @@ module.exports = [
         execute: async (oldMessage, newMessage) => {
             if (oldMessage.partial || newMessage.partial) return;
             if (newMessage.author.bot) return;
+
+            // Feature: Link Moderation on Edit
+            const deleted = await moderateEditedMessage(newMessage);
+            if (deleted) return;
+
             if (oldMessage.content === newMessage.content) return; // Ignore non-content updates (e.g. embeds)
 
             await Logger.log(

@@ -75,4 +75,32 @@ async function moderateAssociationGame(message) {
     return false;
 }
 
-module.exports = { moderateMemeChannel, moderateAssociationGame };
+const LINK_REGEX = /(?:https?:\/\/?)?(\S*@)?[\\a-z0-9_\-\.\%]*[a-z0-9_\-%]+(\.|%2e)[a-z(%[a-z0-9\])]{2,}/i;
+
+/**
+ * Moderates edited messages for links.
+ * @param {import('discord.js').Message} message 
+ * @returns {Promise<boolean>} true if message was deleted
+ */
+async function moderateEditedMessage(message) {
+    if (message.author.bot) return false;
+
+    const content = message.content || '';
+    if (LINK_REGEX.test(content)) {
+        try {
+            await message.delete();
+            await message.author.send('Редагування повідомлень для додавання посилань заборонено.')
+                .catch(err => {
+                    if (err.code !== 50007 && err.code !== 40003) console.error('Failed to DM user:', err);
+                });
+            return true;
+        } catch (error) {
+            if (error.code !== 10008) {
+                console.error('Failed to moderate edited message:', error);
+            }
+        }
+    }
+    return false;
+}
+
+module.exports = { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage };
