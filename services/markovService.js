@@ -11,6 +11,10 @@ class MarkovService {
                     PRIMARY KEY (prefix, next_word)
                 )
             `);
+
+            // Fix RLS warnings
+            await db.query('ALTER TABLE markov_transitions ENABLE ROW LEVEL SECURITY');
+
         } catch (error) {
             console.error('Failed to initialize Markov table:', error);
         }
@@ -27,11 +31,14 @@ class MarkovService {
     }
 
     tokenize(text) {
-        // Match words (including apostrophes/dashes) or punctuation
-        // This regex matches:
-        // 1. Sequences of letters, numbers, apostrophes, or dashes (words)
-        // 2. Individual punctuation marks (.,!?;:)
-        return text.match(/[\p{L}\p{N}'-]+|[.,!?;:]/gu) || [];
+        // Regex explanation:
+        // 1. URLs: https?:\/\/[^\s]+
+        // 2. Discord Mentions/Channels/Roles: <[@#&]!?[0-9]+>
+        // 3. Custom Emojis: <a?:[a-zA-Z0-9_]+:[0-9]+>
+        // 4. Words (letters, numbers, apostrophes, dashes): [\p{L}\p{N}'-]+
+        // 5. Punctuation: [.,!?;:]
+        const regex = /https?:\/\/[^\s]+|<[@#&]!?[0-9]+>|<a?:[a-zA-Z0-9_]+:[0-9]+>|[\p{L}\p{N}'-]+|[.,!?;:]/gu;
+        return text.match(regex) || [];
     }
 
     async train(text) {

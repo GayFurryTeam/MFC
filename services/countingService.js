@@ -19,6 +19,7 @@ class CountingService {
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             `);
+            await db.query(`ALTER TABLE ${TABLE_NAME} ENABLE ROW LEVEL SECURITY`);
         } catch (error) {
             console.error('Failed to initialize counting game table:', error);
         }
