@@ -174,8 +174,11 @@ module.exports = [
             const oldState = oldCustom ? oldCustom.state : null;
             const newState = newCustom ? newCustom.state : null;
 
+            // Helper to check if a presence is effectively offline
+            const isOffline = (p) => p.status === 'offline' || p.status === 'invisible' || !p.clientStatus;
+
             // Ignore status changes caused by going offline/online
-            if (oldPresence.status === 'offline' || newPresence.status === 'offline') return;
+            if (isOffline(oldPresence) || isOffline(newPresence)) return;
 
             if (oldState !== newState) {
                 await Logger.log(

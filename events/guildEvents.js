@@ -3,6 +3,7 @@ const Logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
 const { moderateMemeChannel, moderateAssociationGame } = require('../services/moderationService');
+const countingService = require('../services/countingService');
 
 function getConfig() {
     try {
@@ -67,6 +68,12 @@ module.exports = [
 
             // Feature: Association Game
             await moderateAssociationGame(message);
+
+            // Feature: Counting Game
+            const config = getConfig();
+            if (message.channel.id === config.channels.countingChannelId) {
+                await countingService.handleMessage(message);
+            }
         },
     },
     {
