@@ -2,7 +2,7 @@ const { Events } = require('discord.js');
 const Logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
-const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage } = require('../services/moderationService');
+const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage, init: initModeration } = require('../services/moderationService');
 const countingService = require('../services/countingService');
 const markovService = require('../services/markovService');
 
@@ -26,6 +26,7 @@ module.exports = [
             const channelId = '1312602966058074122'; // Hardcoded as per request, or could be in config
 
             await markovService.init();
+            await initModeration();
 
             const channel = client.channels.cache.get(channelId);
             if (channel) {

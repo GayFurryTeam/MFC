@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { PermissionFlagsBits } = require('discord.js');
 const Logger = require('../utils/logger');
+const db = require('../db');
 
 const UKRAINIAN_WORD_REGEX = /^[а-яА-ЯіїєґІЇЄҐ']+$/;
 
@@ -13,6 +14,54 @@ function getConfig() {
     } catch (error) {
         console.error('Failed to load config:', error);
         return { features: { memeModeration: true, associationGame: true } }; // Default to true
+    }
+}
+
+async function init() {
+    try {
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS url_blacklist (
+                url TEXT PRIMARY KEY,
+                added_by TEXT,
+                added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        await db.query('ALTER TABLE url_blacklist ENABLE ROW LEVEL SECURITY');
+    } catch (error) {
+        console.error('Failed to initialize URL blacklist table:', error);
+    }
+}
+
+async function addToBlacklist(url, addedBy) {
+    try {
+        await db.query(
+            'INSERT INTO url_blacklist (url, added_by) VALUES ($1, $2) ON CONFLICT (url) DO NOTHING',
+            [url, addedBy]
+        );
+        return true;
+    } catch (error) {
+        console.error('Error adding to blacklist:', error);
+        return false;
+    }
+}
+
+async function removeFromBlacklist(url) {
+    try {
+        const res = await db.query('DELETE FROM url_blacklist WHERE url = $1', [url]);
+        return res.rowCount > 0;
+    } catch (error) {
+        console.error('Error removing from blacklist:', error);
+        return false;
+    }
+}
+
+async function getBlacklist() {
+    try {
+        const res = await db.query('SELECT * FROM url_blacklist ORDER BY added_at DESC');
+        return res.rows;
+    } catch (error) {
+        console.error('Error fetching blacklist:', error);
+        return [];
     }
 }
 
@@ -121,14 +170,19 @@ async function moderateEditedMessage(message) {
     if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
 
     const content = message.content || '';
-    if (LINK_REGEX.test(content)) {
+
+    // Check against blacklist
+    const blacklist = await getBlacklist();
+    const isBlacklisted = blacklist.some(entry => content.includes(entry.url));
+
+    if (isBlacklisted) {
         try {
             await message.delete();
 
             await Logger.log(
                 message.guild,
-                'Авто-модерація: Посилання',
-                `Відредаговане повідомлення від <@${message.author.id}> було видалено, оскільки містило посилання.`,
+                'Авто-модерація: Чорний список посилань',
+                `Відредаговане повідомлення від <@${message.author.id}> було видалено, оскільки містило заборонене посилання.`,
                 0xFF0000, // Red
                 [
                     { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
@@ -146,4 +200,12 @@ async function moderateEditedMessage(message) {
     return false;
 }
 
-module.exports = { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage };
+module.exports = {
+    moderateMemeChannel,
+    moderateAssociationGame,
+    moderateEditedMessage,
+    init,
+    addToBlacklist,
+    removeFromBlacklist,
+    getBlacklist
+};
