@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const { PermissionFlagsBits } = require('discord.js');
+const Logger = require('../utils/logger');
 
 const UKRAINIAN_WORD_REGEX = /^[а-яА-ЯіїєґІЇЄҐ']+$/;
 
@@ -26,6 +28,9 @@ async function moderateMemeChannel(message) {
     const memeChannelId = process.env.MEME_CHANNEL_ID;
     if (message.channel.id !== memeChannelId) return false;
 
+    // Exempt moderators
+    if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
+
     if (message.attachments.size === 0) {
         try {
             await message.delete();
@@ -33,6 +38,18 @@ async function moderateMemeChannel(message) {
                 .catch(err => {
                     if (err.code !== 50007 && err.code !== 40003) console.error('Failed to DM user:', err);
                 });
+
+            await Logger.log(
+                message.guild,
+                'Авто-модерація: Канал мемів',
+                `Повідомлення від <@${message.author.id}> було видалено в каналі <#${message.channel.id}>.`,
+                0xFFA500, // Orange
+                [
+                    { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
+                    { name: 'Причина', value: 'Текст у каналі мемів (дозволені тільки вкладення)' },
+                    { name: 'Вміст', value: message.content || '[Без тексту]' }
+                ]
+            );
             return true;
         } catch (error) {
             if (error.code !== 10008) {
@@ -55,6 +72,9 @@ async function moderateAssociationGame(message) {
     const wordGameChannelId = process.env.WORD_GAME_CHANNEL_ID;
     if (message.channel.id !== wordGameChannelId) return false;
 
+    // Exempt moderators
+    if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
+
     const content = message.content.trim();
     const isValid = UKRAINIAN_WORD_REGEX.test(content);
 
@@ -65,6 +85,18 @@ async function moderateAssociationGame(message) {
                 .catch(err => {
                     if (err.code !== 50007 && err.code !== 40003) console.error('Failed to DM user:', err);
                 });
+
+            await Logger.log(
+                message.guild,
+                'Авто-модерація: Гра в асоціації',
+                `Повідомлення від <@${message.author.id}> було видалено в каналі <#${message.channel.id}>.`,
+                0xFFA500, // Orange
+                [
+                    { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
+                    { name: 'Причина', value: 'Некоректне слово (дозволено лише одне слово кирилицею)' },
+                    { name: 'Вміст', value: content }
+                ]
+            );
             return true;
         } catch (error) {
             if (error.code !== 10008) {
@@ -85,10 +117,25 @@ const LINK_REGEX = /(?:https?:\/\/?)?(\S*@)?[\\a-z0-9_\-\.\%]*[a-z0-9_\-%]+(\.|%
 async function moderateEditedMessage(message) {
     if (message.author.bot) return false;
 
+    // Exempt moderators
+    if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
+
     const content = message.content || '';
     if (LINK_REGEX.test(content)) {
         try {
             await message.delete();
+
+            await Logger.log(
+                message.guild,
+                'Авто-модерація: Посилання',
+                `Відредаговане повідомлення від <@${message.author.id}> було видалено, оскільки містило посилання.`,
+                0xFF0000, // Red
+                [
+                    { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
+                    { name: 'Канал', value: `<#${message.channel.id}>`, inline: true },
+                    { name: 'Вміст', value: content }
+                ]
+            );
             return true;
         } catch (error) {
             if (error.code !== 10008) {

@@ -82,6 +82,29 @@ module.exports = [
             if (message.partial) return; // Cannot fetch content of partial messages
             if (message.author.bot) return;
 
+            let executor = null;
+            try {
+                const auditLogs = await message.guild.fetchAuditLogs({
+                    limit: 1,
+                    type: 72, // AuditLogEvent.MessageDelete
+                });
+                const deletionLog = auditLogs.entries.first();
+
+                // Check if the audit log is relevant (created recently and targets the message author)
+                // Note: Discord doesn't give us the deleted message ID in audit logs, only the channel and target user.
+                // We assume if a log exists created very recently targeting this user in this channel, it's the one.
+                if (deletionLog &&
+                    deletionLog.target.id === message.author.id &&
+                    deletionLog.extra.channel.id === message.channel.id &&
+                    (Date.now() - deletionLog.createdTimestamp) < 5000) {
+                    executor = deletionLog.executor;
+                }
+            } catch (error) {
+                console.error('Error fetching audit logs:', error);
+            }
+
+            const executorText = executor ? `${executor.tag} (<@${executor.id}>)` : 'Невідомо / Автор';
+
             await Logger.log(
                 message.guild,
                 'Повідомлення видалено',
@@ -89,6 +112,7 @@ module.exports = [
                 0xFF0000, // Red
                 [
                     { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
+                    { name: 'Модератор', value: executorText, inline: true },
                     { name: 'Вміст', value: message.content || '[Вкладення/Без тексту]' }
                 ]
             );
@@ -113,6 +137,7 @@ module.exports = [
                 0xFFA500, // Orange
                 [
                     { name: 'Автор', value: `${newMessage.author.tag} (${newMessage.author.id})`, inline: true },
+                    { name: 'Канал', value: `<#${newMessage.channel.id}> (${newMessage.channel.id})`, inline: true },
                     { name: 'Було', value: oldMessage.content || '[Пусто]' },
                     { name: 'Стало', value: newMessage.content || '[Пусто]' }
                 ]

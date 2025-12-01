@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 
+const Logger = require('../utils/logger');
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('ban')
@@ -22,7 +24,21 @@ module.exports = {
         }
 
         try {
-            await targetMember.ban({ deleteMessageSeconds: 7 * 24 * 60 * 60, reason: `Banned by ${interaction.user.tag}` });
+            const reason = `Banned by ${interaction.user.tag}`;
+            await targetMember.ban({ deleteMessageSeconds: 7 * 24 * 60 * 60, reason: reason });
+
+            await Logger.log(
+                interaction.guild,
+                'Учасника забанено',
+                `Учасник <@${targetUser.id}> був забанений модератором <@${interaction.user.id}>.`,
+                0xFF0000, // Red
+                [
+                    { name: 'Учасник', value: `${targetUser.tag} (${targetUser.id})`, inline: true },
+                    { name: 'Модератор', value: `${interaction.user.tag} (<@${interaction.user.id}>)`, inline: true },
+                    { name: 'Причина', value: reason }
+                ]
+            );
+
             await interaction.reply({ content: `Учасника ${targetUser.tag} було забанено, а його повідомлення видалено.`, ephemeral: false });
         } catch (error) {
             console.error(error);
