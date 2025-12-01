@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage } = require('../services/moderationService');
 const countingService = require('../services/countingService');
+const markovService = require('../services/markovService');
 
 function getConfig() {
     try {
@@ -17,6 +18,26 @@ function getConfig() {
 
 module.exports = [
     // --- Invites ---
+    {
+        name: Events.ClientReady,
+        once: true,
+        execute: async (client) => {
+            const config = getConfig();
+            const channelId = '1312602966058074122'; // Hardcoded as per request, or could be in config
+
+            await markovService.init();
+
+            const channel = client.channels.cache.get(channelId);
+            if (channel) {
+                const isEmpty = await markovService.isEmpty();
+                if (isEmpty) {
+                    await markovService.backfill(channel);
+                }
+            } else {
+                console.warn(`Markov channel ${channelId} not found.`);
+            }
+        }
+    },
     {
         name: Events.InviteCreate,
         execute: async (invite) => {
@@ -61,6 +82,23 @@ module.exports = [
         name: Events.MessageCreate,
         execute: async (message) => {
             if (message.author.bot) return;
+
+            // Feature: Markov Chatbot
+            if (message.channel.id === '1312602966058074122') {
+                // Train on every message in this channel
+                await markovService.train(message.content);
+
+                // Generate response if mentioned or random chance (e.g., 5%)
+                const isMentioned = message.mentions.has(message.client.user);
+                const shouldRespond = isMentioned || Math.random() < 0.05;
+
+                if (shouldRespond) {
+                    const response = await markovService.generate();
+                    if (response) {
+                        await message.channel.send(response);
+                    }
+                }
+            }
 
             // Feature: Meme Channel Moderation
             const deletedMeme = await moderateMemeChannel(message);
