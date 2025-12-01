@@ -89,10 +89,6 @@ async function moderateEditedMessage(message) {
     if (LINK_REGEX.test(content)) {
         try {
             await message.delete();
-            await message.author.send('Редагування повідомлень для додавання посилань заборонено.')
-                .catch(err => {
-                    if (err.code !== 50007 && err.code !== 40003) console.error('Failed to DM user:', err);
-                });
             return true;
         } catch (error) {
             if (error.code !== 10008) {
