@@ -174,6 +174,9 @@ module.exports = [
             const oldState = oldCustom ? oldCustom.state : null;
             const newState = newCustom ? newCustom.state : null;
 
+            // Ignore status changes caused by going offline/online
+            if (oldPresence.status === 'offline' || newPresence.status === 'offline') return;
+
             if (oldState !== newState) {
                 await Logger.log(
                     newPresence.guild,
