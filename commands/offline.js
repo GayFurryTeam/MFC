@@ -25,8 +25,16 @@ module.exports = {
         const config = getConfig();
         const groups = config.groups || [];
 
-        // Fetch all members
-        await guild.members.fetch();
+        // Fetch all members if cache is incomplete
+        if (guild.members.cache.size < guild.memberCount) {
+            try {
+                await guild.members.fetch();
+            } catch (error) {
+                console.error('Failed to fetch members:', error);
+                // Continue with cached members, but warn?
+                // For now just continue, as we might have enough data.
+            }
+        }
 
         // Get all tracked activity
         // We need to query the DB for all users, or just iterate members and check DB?

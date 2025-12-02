@@ -18,7 +18,16 @@ async function updateStats(client) {
         const channel = guild.channels.cache.get(CHANNELS.STATUS);
         if (channel) {
             // Fetch all members to ensure cache is populated for presence
-            await guild.members.fetch();
+            // Only fetch if cache is significantly smaller than member count (e.g. < 90%)
+            // or if we haven't fetched in a while? 
+            // For simplicity, just check if cache size < memberCount
+            if (guild.members.cache.size < guild.memberCount) {
+                try {
+                    await guild.members.fetch();
+                } catch (error) {
+                    console.error('[Stats] Failed to fetch members:', error);
+                }
+            }
 
             let online = 0;
             let dnd = 0;
@@ -90,10 +99,9 @@ function init(client) {
     // Run immediately
     updateStats(client);
 
-    // Run every 10 minutes (600,000 ms)
+    // Run every 15 minutes (900,000 ms)
     // Discord rate limit for channel rename is 2 per 10 minutes per channel.
-    // We are safe with 10 minutes.
-    setInterval(() => updateStats(client), 10 * 60 * 1000);
+    setInterval(() => updateStats(client), 15 * 60 * 1000);
 }
 
 module.exports = {
