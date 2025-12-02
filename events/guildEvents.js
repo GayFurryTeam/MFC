@@ -94,7 +94,7 @@ module.exports = [
 
                 // Generate response if mentioned or random chance (e.g., 5%)
                 const isMentioned = message.mentions.has(message.client.user);
-                const shouldRespond = isMentioned || Math.random() < 0.05;
+                const shouldRespond = isMentioned || Math.random() < 0.01;
 
                 if (shouldRespond) {
                     const response = await markovService.generate();

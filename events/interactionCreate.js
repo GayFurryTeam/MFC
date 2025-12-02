@@ -5,6 +5,13 @@ module.exports = {
     execute: async (interaction) => {
         if (!interaction.isChatInputCommand()) return;
 
+        if (interaction.channelId !== '1312602926329368626') {
+            return interaction.reply({
+                content: 'Команди можна використовувати лише в спеціальному каналі (<#1312602926329368626>)!',
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
         const command = interaction.client.commands.get(interaction.commandName);
 
         if (!command) {
