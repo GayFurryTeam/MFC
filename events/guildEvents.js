@@ -5,6 +5,7 @@ const path = require('path');
 const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage, init: initModeration } = require('../services/moderationService');
 const countingService = require('../services/countingService');
 const markovService = require('../services/markovService');
+const activityService = require('../services/activityService');
 
 function getConfig() {
     try {
@@ -83,6 +84,8 @@ module.exports = [
         name: Events.MessageCreate,
         execute: async (message) => {
             if (message.author.bot) return;
+
+            await activityService.updateActivity(message.author.id, message.author.username);
 
             // Feature: Markov Chatbot
             if (message.channel.id === '1312602966058074122') {

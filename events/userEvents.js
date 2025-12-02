@@ -1,6 +1,7 @@
 const { Events, AttachmentBuilder } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
 const Logger = require('../utils/logger');
+const activityService = require('../services/activityService');
 const fs = require('fs');
 const path = require('path');
 
@@ -179,6 +180,11 @@ module.exports = [
 
             // Ignore status changes caused by going offline/online
             if (isOffline(oldPresence) || isOffline(newPresence)) return;
+
+            // Track activity if user is online
+            if (!isOffline(newPresence)) {
+                await activityService.updateActivity(newPresence.userId, newPresence.user.username);
+            }
 
             if (oldState !== newState) {
                 await Logger.log(
