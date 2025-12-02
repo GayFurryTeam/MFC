@@ -1,17 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const activityService = require('../services/activityService');
-const fs = require('fs');
-const path = require('path');
-
-function getConfig() {
-    try {
-        const configPath = path.join(__dirname, '../config.json');
-        const configFile = fs.readFileSync(configPath, 'utf8');
-        return JSON.parse(configFile);
-    } catch (error) {
-        return { groups: [] };
-    }
-}
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -22,8 +10,6 @@ module.exports = {
         await interaction.deferReply({ ephemeral: true });
 
         const guild = interaction.guild;
-        const config = getConfig();
-        const groups = config.groups || [];
 
         // Fetch all members if cache is incomplete
         if (guild.members.cache.size < guild.memberCount) {
@@ -31,14 +17,8 @@ module.exports = {
                 await guild.members.fetch();
             } catch (error) {
                 console.error('Failed to fetch members:', error);
-                // Continue with cached members, but warn?
-                // For now just continue, as we might have enough data.
             }
         }
-
-        // Get all tracked activity
-        // We need to query the DB for all users, or just iterate members and check DB?
-        // Iterating members is safer to ensure they are still in the guild.
 
         const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
         const inactiveMembers = [];
@@ -50,8 +30,6 @@ module.exports = {
             const isOnline = member.presence && member.presence.status !== 'offline';
 
             if (isOnline) {
-                // They are online right now, so they are active.
-                // Ensure DB is updated
                 activityService.updateActivity(member.id, member.user.username);
                 continue;
             }
@@ -65,12 +43,7 @@ module.exports = {
                     isInactive = true;
                 }
             } else {
-                // No record. Assume inactive if offline?
-                // Or maybe they just haven't been seen since tracking started.
-                // We'll include them but maybe mark as "No Data".
-                // But user wants "offline > 7 days".
-                // If we just started tracking, everyone has "No Data".
-                // We'll include them.
+                // No record. Assume inactive if offline.
                 isInactive = true;
             }
 
@@ -82,56 +55,58 @@ module.exports = {
             }
         }
 
-        // Group by configured groups
-        const resultFields = [];
+        // Sort by last seen (oldest first)
+        inactiveMembers.sort((a, b) => {
+            if (!a.lastSeen) return -1;
+            if (!b.lastSeen) return 1;
+            return new Date(a.lastSeen) - new Date(b.lastSeen);
+        });
 
-        for (const group of groups) {
-            const role = guild.roles.cache.get(group.id);
-            const channel = guild.channels.cache.get(group.id);
+        const list = inactiveMembers.map(m => {
+            const timeStr = m.lastSeen ? `<t:${Math.floor(new Date(m.lastSeen).getTime() / 1000)}:R>` : 'Давно/Невідомо';
+            return `<@${m.member.id}> (${timeStr})`;
+        }).join('\n');
 
-            let groupMembers = [];
-            let groupName = group.name;
+        // Split into chunks if too long
+        const chunks = [];
+        let currentChunk = '';
 
-            if (role) {
-                groupMembers = inactiveMembers.filter(m => m.member.roles.cache.has(role.id));
-            } else if (channel) {
-                // If it's a channel, maybe check if they have permission to view/connect?
-                // For now, let's assume it's based on permissions.
-                groupMembers = inactiveMembers.filter(m => channel.permissionsFor(m.member).has(PermissionFlagsBits.ViewChannel));
-            } else {
-                // ID not found
-                continue;
-            }
-
-            if (groupMembers.length > 0) {
-                // Format list
-                const list = groupMembers.map(m => `<@${m.member.id}>`).join(', ');
-                // Truncate if too long
-                const truncatedList = list.length > 1000 ? list.substring(0, 1000) + '...' : list;
-
-                resultFields.push({
-                    name: `${groupName} (${groupMembers.length})`,
-                    value: truncatedList || 'Нікого'
-                });
-            } else {
-                resultFields.push({
-                    name: `${groupName} (0)`,
-                    value: 'Всі активні або нікого немає'
-                });
+        if (list.length === 0) {
+            currentChunk = 'Всі учасники активні!';
+        } else {
+            const lines = list.split('\n');
+            for (const line of lines) {
+                if (currentChunk.length + line.length > 3900) {
+                    chunks.push(currentChunk);
+                    currentChunk = '';
+                }
+                currentChunk += line + '\n';
             }
         }
+        if (currentChunk) chunks.push(currentChunk);
 
-        // Also list "Others" (not in any group)? Optional.
-        // The user specifically asked for "something like this" with the list.
-        // So we only show the groups.
+        if (chunks.length === 0) {
+            const embed = new EmbedBuilder()
+                .setTitle('Учасники офлайн > 7 днів')
+                .setColor(0xFF0000)
+                .setDescription('Всі учасники активні!');
+            await interaction.editReply({ embeds: [embed] });
+        } else {
+            // Send first chunk
+            const embed = new EmbedBuilder()
+                .setTitle(`Учасники офлайн > 7 днів (${inactiveMembers.length})`)
+                .setColor(0xFF0000)
+                .setDescription(chunks[0]);
 
-        const embed = new EmbedBuilder()
-            .setTitle('Учасники офлайн > 7 днів')
-            .setColor(0xFF0000)
-            .setDescription('Список учасників, які не заходили в мережу більше 7 днів (або з моменту початку відстеження).')
-            .addFields(resultFields)
-            .setTimestamp();
+            await interaction.editReply({ embeds: [embed] });
 
-        await interaction.editReply({ embeds: [embed] });
+            // Send remaining chunks as follow-ups
+            for (let i = 1; i < chunks.length; i++) {
+                const followUpEmbed = new EmbedBuilder()
+                    .setColor(0xFF0000)
+                    .setDescription(chunks[i]);
+                await interaction.followUp({ embeds: [followUpEmbed], ephemeral: true });
+            }
+        }
     },
 };
