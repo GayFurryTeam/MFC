@@ -14,5 +14,28 @@ module.exports = {
 
         // Initialize Stats Service
         statsService.init(client);
+
+        // Initialize Command Stats Table
+        const db = require('../db');
+        try {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS command_stats (
+                    command_name TEXT PRIMARY KEY,
+                    usage_count INTEGER DEFAULT 0,
+                    last_used TIMESTAMP
+                );
+            `);
+
+            // Fix for missing column if table already existed
+            try {
+                await db.query(`ALTER TABLE command_stats ADD COLUMN IF NOT EXISTS last_used TIMESTAMP;`);
+            } catch (alterErr) {
+                console.log('Column last_used likely exists or could not be added:', alterErr.message);
+            }
+
+            console.log('Command stats table initialized.');
+        } catch (error) {
+            console.error('Failed to initialize command stats table:', error);
+        }
     },
 };

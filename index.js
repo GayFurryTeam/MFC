@@ -17,6 +17,8 @@ const client = new Client({
 });
 
 client.commands = new Collection();
+client.commandStats = new Collection(); // Session stats
+client.startTime = Date.now();
 
 // Load Events
 const eventsPath = path.join(__dirname, 'events');

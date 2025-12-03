@@ -20,6 +20,26 @@ module.exports = {
         }
 
         try {
+            // Track Usage
+            const db = require('../db');
+            const cmdName = interaction.commandName;
+
+            // 1. Update DB (All-time)
+            try {
+                await db.query(`
+                    INSERT INTO command_stats (command_name, usage_count, last_used)
+                    VALUES ($1, 1, NOW())
+                    ON CONFLICT (command_name)
+                    DO UPDATE SET usage_count = command_stats.usage_count + 1, last_used = NOW();
+                `, [cmdName]);
+            } catch (err) {
+                console.error('Failed to update command stats in DB:', err);
+            }
+
+            // 2. Update Session Stats
+            const currentSession = interaction.client.commandStats.get(cmdName) || 0;
+            interaction.client.commandStats.set(cmdName, currentSession + 1);
+
             await command.execute(interaction);
         } catch (error) {
             console.error(`Error executing ${interaction.commandName}`);

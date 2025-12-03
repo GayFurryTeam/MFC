@@ -6,6 +6,70 @@ const CHANNELS = {
     MEMBERS: '1312603013218570371'
 };
 
+// Cache for member stats to avoid spamming fetch
+// Structure: { [guildId]: { stats: { ... }, timestamp: number } }
+const memberStatsCache = new Map();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+/**
+ * Fetches and calculates member statistics with caching
+ * @param {import('discord.js').Guild} guild 
+ * @returns {Promise<{ total: number, bots: number, humans: number, online: number, idle: number, dnd: number, offline: number }>}
+ */
+async function getMemberStats(guild) {
+    const now = Date.now();
+    const cached = memberStatsCache.get(guild.id);
+
+    // Return cached data if fresh
+    if (cached && (now - cached.timestamp < CACHE_TTL)) {
+        return cached.stats;
+    }
+
+    // Fetch members if cache is likely incomplete
+    if (guild.members.cache.size < guild.memberCount) {
+        try {
+            await guild.members.fetch();
+        } catch (error) {
+            console.error('[Stats] Failed to fetch members:', error);
+        }
+    }
+
+    let online = 0;
+    let dnd = 0;
+    let idle = 0;
+    const total = guild.memberCount;
+    const bots = guild.members.cache.filter(m => m.user.bot).size;
+
+    guild.members.cache.forEach(member => {
+        if (member.user.bot) return;
+        if (!member.presence) return;
+
+        switch (member.presence.status) {
+            case 'online': online++; break;
+            case 'dnd': dnd++; break;
+            case 'idle': idle++; break;
+        }
+    });
+
+    const stats = {
+        total,
+        bots,
+        humans: total - bots, // Approximation
+        online,
+        idle,
+        dnd,
+        offline: total - (online + idle + dnd) // Approximation
+    };
+
+    // Update cache
+    memberStatsCache.set(guild.id, {
+        stats,
+        timestamp: now
+    });
+
+    return stats;
+}
+
 async function updateStats(client) {
     const guildId = process.env.GUILD_ID;
     if (!guildId) return;
@@ -17,34 +81,10 @@ async function updateStats(client) {
     try {
         const channel = guild.channels.cache.get(CHANNELS.STATUS);
         if (channel) {
-            // Fetch all members to ensure cache is populated for presence
-            // Only fetch if cache is significantly smaller than member count (e.g. < 90%)
-            // or if we haven't fetched in a while? 
-            // For simplicity, just check if cache size < memberCount
-            if (guild.members.cache.size < guild.memberCount) {
-                try {
-                    await guild.members.fetch();
-                } catch (error) {
-                    console.error('[Stats] Failed to fetch members:', error);
-                }
-            }
+            // Use the shared getMemberStats function
+            const stats = await getMemberStats(guild);
 
-            let online = 0;
-            let dnd = 0;
-            let idle = 0;
-
-            guild.members.cache.forEach(member => {
-                if (member.user.bot) return;
-                if (!member.presence) return;
-
-                switch (member.presence.status) {
-                    case 'online': online++; break;
-                    case 'dnd': dnd++; break;
-                    case 'idle': idle++; break;
-                }
-            });
-
-            const newName = `🟢 ${online}   🔴 ${dnd}   🌙 ${idle}`;
+            const newName = `🟢 ${stats.online}   🔴 ${stats.dnd}   🌙 ${stats.idle}`;
             if (channel.name !== newName) {
                 await channel.setName(newName);
             }
@@ -106,5 +146,6 @@ function init(client) {
 
 module.exports = {
     init,
-    updateStats
+    updateStats,
+    getMemberStats
 };

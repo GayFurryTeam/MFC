@@ -12,11 +12,12 @@ const {
 } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
+const { getMemberStats } = require('../services/statsService');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('serverinfo')
-        .setDescription('Показує детальну статистику сервера по категоріям (V2 Components).'),
+        .setDescription('Показує детальну статистику сервера по категоріям.'),
     async execute(interaction) {
         const { guild } = interaction;
         let currentCategory = 'general';
@@ -95,7 +96,7 @@ module.exports = {
                     .addTextDisplayComponents(
                         td => td.setContent(`### ${title}`),
                         td => td.setContent(`**ID:** ${guild.id}`),
-                        td => td.setContent(`> *${quote}*`)
+                        td => td.setContent(`> ${quote}`)
                     )
                     .setThumbnailAccessory(thumb => thumb.setURL(guild.iconURL({ dynamic: true, size: 1024 }) || 'https://cdn.discordapp.com/embed/avatars/0.png'))
             );
@@ -121,13 +122,8 @@ module.exports = {
         };
 
         // 2. Members Container
-        const buildMembersContainer = () => {
-            const total = guild.memberCount;
-            const bots = guild.members.cache.filter(m => m.user.bot).size;
-            const online = guild.presences?.cache.filter(p => p.status === 'online').size || 0;
-            const idle = guild.presences?.cache.filter(p => p.status === 'idle').size || 0;
-            const dnd = guild.presences?.cache.filter(p => p.status === 'dnd').size || 0;
-            const offline = total - (online + idle + dnd);
+        const buildMembersContainer = async () => {
+            const stats = await getMemberStats(guild);
 
             const container = new ContainerBuilder().setAccentColor(0x00AA00);
             addHeader(container, `👥 Статистика Учасників`);
@@ -136,10 +132,10 @@ module.exports = {
             container
                 .addSeparatorComponents(sep => sep)
                 .addTextDisplayComponents(
-                    td => td.setContent(`**Всього:** ${total}`),
-                    td => td.setContent(`**Люди:** ${total - bots} (approx)`),
-                    td => td.setContent(`**Боти:** ${bots} (cached)`),
-                    td => td.setContent(`**Статуси (Cached):**\n🟢 Online: ${online}\n🌙 Idle: ${idle}\n🔴 DND: ${dnd}\n⚫ Offline: ${offline}`)
+                    td => td.setContent(`**Всього:** ${stats.total}`),
+                    td => td.setContent(`**Люди:** ${stats.humans} (approx)`),
+                    td => td.setContent(`**Боти:** ${stats.bots} (cached)`),
+                    td => td.setContent(`**Статуси (Cached):**\n🟢 Online: ${stats.online}\n🌙 Idle: ${stats.idle}\n🔴 DND: ${stats.dnd}\n⚫ Offline: ${stats.offline}`)
                 );
             return container;
         };
@@ -314,7 +310,7 @@ module.exports = {
 
             switch (selection) {
                 case 'general': newContainer = buildGeneralContainer(); break;
-                case 'members': newContainer = buildMembersContainer(); break;
+                case 'members': newContainer = await buildMembersContainer(); break;
                 case 'channels': newContainer = buildChannelsContainer(); break;
                 case 'roles': newContainer = buildRolesContainer(); break;
                 case 'emojis':
