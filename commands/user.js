@@ -177,14 +177,15 @@ module.exports = {
         // Global Banner (separate from server profile)
         if (fetchedUser.banner) {
             container.addSeparatorComponents(sep => sep);
-            container.addTextDisplayComponents(
-                td => td.setContent('**🎨 Банер**')
-            );
-            container.addMediaGalleryComponents(gallery =>
-                gallery.addItems(item =>
-                    item.setURL(fetchedUser.bannerURL({ size: 1024 }))
-                        .setDescription('Глобальний банер')
-                )
+            container.addSectionComponents(section =>
+                section
+                    .addTextDisplayComponents(
+                        td => td.setContent('**🎨 Банер**'),
+                        td => td.setContent('Глобальний банер профілю')
+                    )
+                    .setThumbnailAccessory(thumb =>
+                        thumb.setURL(fetchedUser.bannerURL({ size: 256 }))
+                    )
             );
         }
         
@@ -203,29 +204,35 @@ module.exports = {
         }
         
         // Show server profile only if user has Nitro customizations for this server
-        if (hasServerAvatar || serverBannerHash) {
+        if (hasServerAvatar) {
             container.addSeparatorComponents(sep => sep);
-            container.addTextDisplayComponents(
-                td => td.setContent('**🏠 Профіль на сервері**')
+            container.addSectionComponents(section =>
+                section
+                    .addTextDisplayComponents(
+                        td => td.setContent('**🏠 Аватар на сервері**'),
+                        td => td.setContent('Nitro: персональний аватар')
+                    )
+                    .setThumbnailAccessory(thumb =>
+                        thumb.setURL(member.displayAvatarURL({ size: 256, extension: 'png' }))
+                    )
             );
+        }
+        
+        if (serverBannerHash) {
+            const ext = serverBannerHash.startsWith('a_') ? 'gif' : 'png';
+            const serverBannerUrl = `https://cdn.discordapp.com/guilds/${interaction.guild.id}/users/${user.id}/banners/${serverBannerHash}.${ext}?size=256`;
             
-            const serverItems = [];
-            
-            if (hasServerAvatar) {
-                const serverAvatarUrl = member.displayAvatarURL({ size: 1024, extension: 'png' });
-                serverItems.push(item => item.setURL(serverAvatarUrl).setDescription('Аватар на сервері'));
-            }
-            
-            if (serverBannerHash) {
-                const ext = serverBannerHash.startsWith('a_') ? 'gif' : 'png';
-                const serverBannerUrl = `https://cdn.discordapp.com/guilds/${interaction.guild.id}/users/${user.id}/banners/${serverBannerHash}.${ext}?size=1024`;
-                serverItems.push(item => item.setURL(serverBannerUrl).setDescription('Банер на сервері'));
-            }
-            
-            container.addMediaGalleryComponents(gallery => {
-                serverItems.forEach(itemFn => gallery.addItems(itemFn));
-                return gallery;
-            });
+            container.addSeparatorComponents(sep => sep);
+            container.addSectionComponents(section =>
+                section
+                    .addTextDisplayComponents(
+                        td => td.setContent('**🏠 Банер на сервері**'),
+                        td => td.setContent('Nitro: персональний банер')
+                    )
+                    .setThumbnailAccessory(thumb =>
+                        thumb.setURL(serverBannerUrl)
+                    )
+            );
         }
 
         // Permissions summary
