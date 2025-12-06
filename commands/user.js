@@ -1,25 +1,82 @@
 const {
     SlashCommandBuilder,
     ContainerBuilder,
-    MessageFlags
+    MessageFlags,
+    ButtonBuilder,
+    ButtonStyle,
+    ActionRowBuilder
 } = require('discord.js');
 const { getMemberAutocomplete, resolveMember } = require('../utils/memberResolver');
 
+// User Flags - ці бейджі повертаються через user.flags.toArray()
 const BADGES = {
-    Staff: '<:staff:1234567890>',
-    Partner: '<:partner:1234567890>',
-    Hypesquad: '<:hypesquad:1234567890>',
-    BugHunterLevel1: '🐛',
-    BugHunterLevel2: '🐛🐛',
-    HypeSquadOnlineHouse1: '🏠', // Bravery
-    HypeSquadOnlineHouse2: '🏠', // Brilliance
-    HypeSquadOnlineHouse3: '🏠', // Balance
-    PremiumEarlySupporter: '👑',
-    VerifiedBot: '✅',
-    VerifiedDeveloper: '👨‍💻',
-    CertifiedModerator: '🛡️',
-    ActiveDeveloper: '💻'
+    // Staff & Partner
+    Staff: '<:discordstaff:1234567890>',
+    Partner: '<:discordpartner:1234567890>',
+    
+    // HypeSquad
+    Hypesquad: '<:hypesquadevents:1234567890>', // HypeSquad Events
+    HypeSquadOnlineHouse1: '<:hypesquadbravery:1446964268812730378>', // Bravery
+    HypeSquadOnlineHouse2: '<:hypesquadbrilliance:1446964269941002260>', // Brilliance
+    HypeSquadOnlineHouse3: '<:hypesquadbalance:1446964267227152465>', // Balance
+    
+    // Bug Hunters
+    BugHunterLevel1: '<:discordbughunter1:1446964253545464042>',
+    BugHunterLevel2: '<:discordbughunter2:1446964254891577428>',
+    
+    // Early Supporter & Developers
+    PremiumEarlySupporter: '<:discordearlysupporter:1446964256523292812>',
+    VerifiedDeveloper: '<:discordbotdev:1446964252647624929>', // Early Verified Bot Developer
+    ActiveDeveloper: '<:activedeveloper:1446964203784110121>',
+    
+    // Bot & Moderator
+    VerifiedBot: '<:Verified:1446964283303788604>',
+    CertifiedModerator: '<:discordmod:1446964257508818945>', // Moderator Programs Alumni
+    BotHTTPInteractions: '<:bothttp:1234567890>',
+    
+    // Quest & Special (якщо доступні через flags)
+    CompletedQuest: '<:quest:1446966635033399468>',
+    UsesAutomod: '<:automod:1446964205705105699>',
+    
+    // System flags (зазвичай не показуються публічно)
+    Spammer: '🚫',
+    Quarantined: '⚠️',
+    TeamPseudoUser: '👥',
+    System: '⚙️'
 };
+
+// Server Booster бейджі - визначаються через member.premiumSince, НЕ через user.flags
+// Nitro бейджі (Bronze, Silver, Gold, тощо) НЕ доступні через Discord API для ботів
+const BOOSTER_BADGES = [
+    { months: 24, emoji: '<:discordboost9:1446964250995065077>' },
+    { months: 18, emoji: '<:discordboost8:1446964249657344173>' },
+    { months: 15, emoji: '<:discordboost7:1446964248373887036>' },
+    { months: 12, emoji: '<:discordboost6:1446964246721073232>' },
+    { months: 9, emoji: '<:discordboost5:1446964244917784586>' },
+    { months: 6, emoji: '<:discordboost4:1446964241591697543>' },
+    { months: 3, emoji: '<:discordboost3:1446964239762718781>' },
+    { months: 2, emoji: '<:discordboost2:1446964236642156544>' },
+    { months: 1, emoji: '<:discordboost1:1446964234142617745>' },
+    { months: 0, emoji: '<:discordboost1:1446964234142617745>' }
+];
+
+// Функція для отримання бустер бейджу за тривалістю
+function getBoosterBadge(premiumSince) {
+    if (!premiumSince) return null;
+    
+    const now = new Date();
+    const boostStart = new Date(premiumSince);
+    const monthsDiff = (now.getFullYear() - boostStart.getFullYear()) * 12 
+                     + (now.getMonth() - boostStart.getMonth());
+    
+    for (const tier of BOOSTER_BADGES) {
+        if (monthsDiff >= tier.months) {
+            return tier.emoji;
+        }
+    }
+    return BOOSTER_BADGES[BOOSTER_BADGES.length - 1].emoji;
+}
+
 
 function formatDate(date) {
     return `<t:${Math.floor(date.getTime() / 1000)}:F> (<t:${Math.floor(date.getTime() / 1000)}:R>)`;
@@ -32,6 +89,23 @@ function getStatusEmoji(status) {
         case 'dnd': return '🔴';
         default: return '⚫';
     }
+}
+
+// Fetch user data with clan info via Discord API
+async function fetchUserWithClan(client, userId) {
+    try {
+        const response = await fetch(`https://discord.com/api/v10/users/${userId}`, {
+            headers: {
+                'Authorization': `Bot ${client.token}`
+            }
+        });
+        if (response.ok) {
+            return await response.json();
+        }
+    } catch (error) {
+        console.error('Failed to fetch user with clan:', error);
+    }
+    return null;
 }
 
 module.exports = {
@@ -70,6 +144,10 @@ module.exports = {
 
         // Fetch full user for banner
         const fetchedUser = await user.fetch().catch(() => user);
+        
+        // Fetch user with clan info via API
+        const apiUser = await fetchUserWithClan(interaction.client, user.id);
+        const clan = apiUser?.clan || null;
 
         // Build container
         const container = new ContainerBuilder().setAccentColor(member.displayColor || 0x5865F2);
@@ -90,12 +168,30 @@ module.exports = {
         container.addSeparatorComponents(sep => sep);
 
         // Account info
-        container.addTextDisplayComponents(
+        const accountInfoComponents = [
             td => td.setContent('**📋 Інформація про акаунт**'),
+            td => td.setContent(`**Юзернейм:** ${user.username}`),
             td => td.setContent(`**Глобальне ім'я:** ${user.globalName || 'Немає'}`),
-            td => td.setContent(`**Тег:** ${user.tag}`),
             td => td.setContent(`**Створено:** ${formatDate(user.createdAt)}`)
-        );
+        ];
+
+        // Add clan tag if exists
+        if (clan && clan.tag) {
+            accountInfoComponents.push(td => td.setContent(`**Тег:** ${clan.tag}`));
+        }
+
+        container.addTextDisplayComponents(...accountInfoComponents);
+
+        // Clan badge image
+        if (clan && clan.badge && clan.identityGuildId) {
+            const badgeUrl = `https://cdn.discordapp.com/guild-tag-badges/${clan.identityGuildId}/${clan.badge}.png`;
+            container.addMediaGalleryComponents(gallery =>
+                gallery.addItems(item =>
+                    item.setURL(badgeUrl)
+                        .setDescription('Бейдж тегу')
+                )
+            );
+        }
 
         container.addSeparatorComponents(sep => sep);
 
@@ -150,12 +246,19 @@ module.exports = {
 
         // Badges
         const flags = fetchedUser.flags?.toArray() || [];
-        if (flags.length > 0) {
+        const badgeEmojis = flags.map(f => BADGES[f] || `\`${f}\``);
+        
+        // Додаємо Server Booster бейдж якщо учасник бустить сервер
+        const boosterBadge = getBoosterBadge(member.premiumSince);
+        if (boosterBadge) {
+            badgeEmojis.push(boosterBadge);
+        }
+        
+        if (badgeEmojis.length > 0) {
             container.addSeparatorComponents(sep => sep);
-            const badgeList = flags.map(f => BADGES[f] || `\`${f}\``).join(' ');
             container.addTextDisplayComponents(
                 td => td.setContent('**🏅 Значки**'),
-                td => td.setContent(badgeList)
+                td => td.setContent(badgeEmojis.join(' '))
             );
         }
 
@@ -189,6 +292,20 @@ module.exports = {
             container.addTextDisplayComponents(
                 td => td.setContent('**🔑 Ключові права**'),
                 td => td.setContent(keyPerms.join('\n'))
+            );
+        }
+
+        // Add Tag Info button if clan exists
+        if (clan && clan.identityGuildId) {
+            container.addSeparatorComponents(sep => sep);
+            container.addActionRowComponents(row =>
+                row.addComponents(
+                    new ButtonBuilder()
+                        .setCustomId(`taginfo_${clan.identityGuildId}`)
+                        .setLabel('Інформація про тег')
+                        .setStyle(ButtonStyle.Primary)
+                        .setEmoji('🏷️')
+                )
             );
         }
 
