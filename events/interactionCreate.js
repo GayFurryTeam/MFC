@@ -3,6 +3,19 @@ const { Events, MessageFlags } = require('discord.js');
 module.exports = {
     name: Events.InteractionCreate,
     execute: async (interaction) => {
+        // Handle Autocomplete
+        if (interaction.isAutocomplete()) {
+            const command = interaction.client.commands.get(interaction.commandName);
+            if (command?.autocomplete) {
+                try {
+                    await command.autocomplete(interaction);
+                } catch (error) {
+                    console.error(`Autocomplete error for ${interaction.commandName}:`, error);
+                }
+            }
+            return;
+        }
+
         if (!interaction.isChatInputCommand()) return;
 
         if (interaction.channelId !== '1312602926329368626') {
