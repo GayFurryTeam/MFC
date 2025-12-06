@@ -177,15 +177,14 @@ module.exports = {
         // Global Banner (separate from server profile)
         if (fetchedUser.banner) {
             container.addSeparatorComponents(sep => sep);
-            container.addSectionComponents(section =>
-                section
-                    .addTextDisplayComponents(
-                        td => td.setContent('**🎨 Банер**'),
-                        td => td.setContent('Глобальний банер профілю')
-                    )
-                    .setThumbnailAccessory(thumb =>
-                        thumb.setURL(fetchedUser.bannerURL({ size: 256 }))
-                    )
+            container.addTextDisplayComponents(
+                td => td.setContent('**🎨 Банер**')
+            );
+            container.addMediaGalleryComponents(gallery =>
+                gallery.addItems(item =>
+                    item.setURL(fetchedUser.bannerURL({ size: 1024 }))
+                        .setDescription('Глобальний банер')
+                )
             );
         }
         
@@ -220,18 +219,17 @@ module.exports = {
         
         if (serverBannerHash) {
             const ext = serverBannerHash.startsWith('a_') ? 'gif' : 'png';
-            const serverBannerUrl = `https://cdn.discordapp.com/guilds/${interaction.guild.id}/users/${user.id}/banners/${serverBannerHash}.${ext}?size=256`;
+            const serverBannerUrl = `https://cdn.discordapp.com/guilds/${interaction.guild.id}/users/${user.id}/banners/${serverBannerHash}.${ext}?size=1024`;
             
             container.addSeparatorComponents(sep => sep);
-            container.addSectionComponents(section =>
-                section
-                    .addTextDisplayComponents(
-                        td => td.setContent('**🏠 Банер на сервері**'),
-                        td => td.setContent('Nitro: персональний банер')
-                    )
-                    .setThumbnailAccessory(thumb =>
-                        thumb.setURL(serverBannerUrl)
-                    )
+            container.addTextDisplayComponents(
+                td => td.setContent('**🏠 Банер на сервері**')
+            );
+            container.addMediaGalleryComponents(gallery =>
+                gallery.addItems(item =>
+                    item.setURL(serverBannerUrl)
+                        .setDescription('Nitro: персональний банер')
+                )
             );
         }
 
