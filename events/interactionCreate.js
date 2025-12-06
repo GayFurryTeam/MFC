@@ -1,4 +1,5 @@
 const { Events, MessageFlags, ContainerBuilder, EmbedBuilder } = require('discord.js');
+const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
 
 // Fetch guild info via Discord API
 async function fetchGuildPreview(client, guildId) {
@@ -23,23 +24,23 @@ module.exports = {
         // Handle Button Interactions
         if (interaction.isButton()) {
             const customId = interaction.customId;
-            
+
             // Tag Info Button
             if (customId.startsWith('taginfo_')) {
                 const guildId = customId.replace('taginfo_', '');
-                
+
                 try {
                     const guildPreview = await fetchGuildPreview(interaction.client, guildId);
-                    
+
                     if (!guildPreview) {
                         return interaction.reply({
                             content: '❌ Не вдалося отримати інформацію про сервер тегу.',
                             flags: MessageFlags.Ephemeral
                         });
                     }
-                    
+
                     const container = new ContainerBuilder().setAccentColor(0x5865F2);
-                    
+
                     // Header with server icon
                     container.addSectionComponents(section =>
                         section
@@ -54,16 +55,16 @@ module.exports = {
                                 return thumb.setURL('https://cdn.discordapp.com/embed/avatars/0.png');
                             })
                     );
-                    
+
                     container.addSeparatorComponents(sep => sep);
-                    
+
                     // Server info
                     container.addTextDisplayComponents(
                         td => td.setContent('**📊 Статистика**'),
                         td => td.setContent(`**Учасників:** ${guildPreview.approximate_member_count?.toLocaleString() || 'Невідомо'}`),
                         td => td.setContent(`**Онлайн:** ${guildPreview.approximate_presence_count?.toLocaleString() || 'Невідомо'}`)
                     );
-                    
+
                     if (guildPreview.description) {
                         container.addSeparatorComponents(sep => sep);
                         container.addTextDisplayComponents(
@@ -71,7 +72,7 @@ module.exports = {
                             td => td.setContent(guildPreview.description)
                         );
                     }
-                    
+
                     // Features
                     if (guildPreview.features && guildPreview.features.length > 0) {
                         container.addSeparatorComponents(sep => sep);
@@ -84,7 +85,7 @@ module.exports = {
                             td => td.setContent(featuresText)
                         );
                     }
-                    
+
                     await interaction.reply({
                         components: [container],
                         flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
@@ -98,8 +99,51 @@ module.exports = {
                 }
                 return;
             }
+
+            // User Full Info Button
+            if (customId.startsWith('userinfo_full_')) {
+                const userId = customId.replace('userinfo_full_', '');
+
+                try {
+                    const member = await interaction.guild.members.fetch(userId).catch(() => null);
+                    if (!member) {
+                        return interaction.reply({
+                            content: '❌ Учасника не знайдено на сервері.',
+                            flags: MessageFlags.Ephemeral
+                        });
+                    }
+
+                    const user = member.user;
+                    const fetchedUser = await user.fetch().catch(() => user);
+
+                    // Fetch clan info
+                    const apiUser = await fetchUserWithClan(interaction.client, userId);
+                    const clan = apiUser?.clan || null;
+
+                    // Build full V2 container using utility
+                    const container = await buildFullUserContainer(
+                        interaction.client,
+                        interaction.guild,
+                        member,
+                        fetchedUser,
+                        clan
+                    );
+
+                    await interaction.reply({
+                        components: [container],
+                        flags: MessageFlags.IsComponentsV2
+                    });
+                } catch (error) {
+                    console.error('Error handling userinfo_full button:', error);
+                    await interaction.reply({
+                        content: '❌ Помилка при отриманні інформації.',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+                return;
+            }
         }
-        
+
         // Handle Autocomplete
         if (interaction.isAutocomplete()) {
             const command = interaction.client.commands.get(interaction.commandName);
