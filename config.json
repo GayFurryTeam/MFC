@@ -9,6 +9,19 @@
     },
     "channels": {
         "serverLogs": "1440728304922525728",
-        "countingChannelId": "1445069113537073152"
+        "countingChannelId": "1445069153085042748",
+        "commandLogs": "1440728304922525728",
+        "markovChannel": "1312602966058074122",
+        "commandsAllowed": "1312602926329368626"
+    },
+    "rateLimit": {
+        "enabled": true,
+        "maxCommands": 5,
+        "windowSeconds": 10
+    },
+    "cache": {
+        "maxUsers": 1000,
+        "maxServers": 500,
+        "ttlHours": 168
     }
 }

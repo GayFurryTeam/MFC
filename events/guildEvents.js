@@ -24,7 +24,8 @@ module.exports = [
         once: true,
         execute: async (client) => {
             const config = getConfig();
-            const channelId = '1312602966058074122'; // Hardcoded as per request, or could be in config
+            const channelId = config.channels?.markovChannel;
+            if (!channelId) return;
 
             await markovService.init();
             await initModeration();
@@ -88,7 +89,8 @@ module.exports = [
             await activityService.updateActivity(message.author.id, message.author.username);
 
             // Feature: Markov Chatbot
-            if (message.channel.id === '1312602966058074122') {
+            const config = getConfig();
+            if (config.channels?.markovChannel && message.channel.id === config.channels.markovChannel) {
                 // Train on every message in this channel
                 await markovService.train(message.content);
 

@@ -1,6 +1,56 @@
 const { Events, MessageFlags, ContainerBuilder, EmbedBuilder } = require('discord.js');
 const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
+const fs = require('fs');
+const path = require('path');
 
+// Rate limiting map: userId -> { count, resetTime }
+const rateLimits = new Map();
+
+// Clean up expired rate limits every 60 seconds
+setInterval(() => {
+    const now = Date.now();
+    for (const [userId, data] of rateLimits.entries()) {
+        if (now > data.resetTime) {
+            rateLimits.delete(userId);
+        }
+    }
+}, 60000);
+
+// Read config dynamically (not cached by require)
+function getConfig() {
+    try {
+        const configPath = path.join(__dirname, '../config.json');
+        const configData = fs.readFileSync(configPath, 'utf-8');
+        return JSON.parse(configData);
+    } catch {
+        return { channels: {}, rateLimit: { enabled: false } };
+    }
+}
+
+function checkRateLimit(userId) {
+    const config = getConfig();
+    if (!config.rateLimit?.enabled) return { allowed: true };
+
+    const now = Date.now();
+    const windowMs = (config.rateLimit.windowSeconds || 10) * 1000;
+    const maxCommands = config.rateLimit.maxCommands || 5;
+
+    let userData = rateLimits.get(userId);
+
+    if (!userData || now > userData.resetTime) {
+        userData = { count: 1, resetTime: now + windowMs };
+        rateLimits.set(userId, userData);
+        return { allowed: true };
+    }
+
+    if (userData.count >= maxCommands) {
+        const retryAfter = Math.ceil((userData.resetTime - now) / 1000);
+        return { allowed: false, retryAfter };
+    }
+
+    userData.count++;
+    return { allowed: true };
+}
 // Fetch guild info via Discord API
 async function fetchGuildPreview(client, guildId) {
     try {
@@ -131,7 +181,7 @@ module.exports = {
 
                     await interaction.reply({
                         components: [container],
-                        flags: MessageFlags.IsComponentsV2
+                        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
                     });
                 } catch (error) {
                     console.error('Error handling userinfo_full button:', error);
@@ -159,9 +209,21 @@ module.exports = {
 
         if (!interaction.isChatInputCommand()) return;
 
-        if (interaction.channelId !== '1312602926329368626') {
+        const config = getConfig();
+        const allowedChannel = config.channels?.commandsAllowed;
+
+        if (allowedChannel && interaction.channelId !== allowedChannel) {
             return interaction.reply({
-                content: 'Команди можна використовувати лише в спеціальному каналі (<#1312602926329368626>)!',
+                content: `Команди можна використовувати лише в спеціальному каналі (<#${allowedChannel}>)!`,
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        // Rate limiting check
+        const rateCheck = checkRateLimit(interaction.user.id);
+        if (!rateCheck.allowed) {
+            return interaction.reply({
+                content: `⏰ Занадто багато команд! Зачекайте ${rateCheck.retryAfter} секунд.`,
                 flags: MessageFlags.Ephemeral
             });
         }
@@ -193,6 +255,30 @@ module.exports = {
             // 2. Update Session Stats
             const currentSession = interaction.client.commandStats.get(cmdName) || 0;
             interaction.client.commandStats.set(cmdName, currentSession + 1);
+
+            // 3. Log to channel
+            try {
+                const config = require('../config.json');
+                const logChannelId = config.channels?.commandLogs;
+                if (logChannelId) {
+                    const logChannel = await interaction.client.channels.fetch(logChannelId).catch(() => null);
+                    if (logChannel) {
+                        const options = interaction.options.data.map(opt => `\`${opt.name}\`: ${opt.value}`).join(', ') || 'немає';
+                        const logEmbed = new EmbedBuilder()
+                            .setColor(0x5865F2)
+                            .setAuthor({
+                                name: interaction.user.username,
+                                iconURL: interaction.user.displayAvatarURL({ size: 32 })
+                            })
+                            .setDescription(`**/${cmdName}**${options !== 'немає' ? `\n${options}` : ''}`)
+                            .setFooter({ text: `User ID: ${interaction.user.id}` })
+                            .setTimestamp();
+                        logChannel.send({ embeds: [logEmbed] }).catch(() => { });
+                    }
+                }
+            } catch (err) {
+                // Ignore logging errors
+            }
 
             await command.execute(interaction);
         } catch (error) {

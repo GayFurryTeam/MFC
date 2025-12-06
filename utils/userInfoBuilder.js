@@ -13,6 +13,12 @@ function getStatusEmoji(status) {
     }
 }
 
+// Escape markdown special characters to prevent formatting issues
+function escapeMarkdown(text) {
+    if (!text) return text;
+    return String(text).replace(/([*_`~|\\])/g, '\\$1');
+}
+
 // Fetch user data with clan info via Discord API
 async function fetchUserWithClan(client, userId) {
     try {

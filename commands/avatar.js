@@ -16,20 +16,7 @@ module.exports = {
             option.setName('user')
                 .setDescription('Учасник (ID, згадка або username)')
                 .setRequired(false)
-                .setAutocomplete(true))
-        .addIntegerOption(option =>
-            option.setName('size')
-                .setDescription('Розмір зображення')
-                .setRequired(false)
-                .addChoices(
-                    { name: '64px', value: 64 },
-                    { name: '128px', value: 128 },
-                    { name: '256px', value: 256 },
-                    { name: '512px', value: 512 },
-                    { name: '1024px', value: 1024 },
-                    { name: '2048px', value: 2048 },
-                    { name: '4096px', value: 4096 }
-                )),
+                .setAutocomplete(true)),
 
     async autocomplete(interaction) {
         const focusedValue = interaction.options.getFocused();
@@ -39,7 +26,7 @@ module.exports = {
 
     async execute(interaction) {
         const userInput = interaction.options.getString('user');
-        const size = interaction.options.getInteger('size') || 1024;
+        const size = 4096; // Always max size
 
         let member;
         if (userInput) {

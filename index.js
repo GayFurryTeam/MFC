@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 const db = require('./db');
+const { saveCache: saveUserCache } = require('./utils/userCache');
+const { saveCache: saveServerCache } = require('./utils/serverCache');
 
 const client = new Client({
     intents: [
@@ -69,5 +71,33 @@ client.on('error', error => {
 process.on('unhandledRejection', error => {
     console.error('[Unhandled Rejection]', error);
 });
+
+// Graceful Shutdown
+async function gracefulShutdown(signal) {
+    console.log(`\n[${signal}] Shutting down gracefully...`);
+
+    try {
+        // Save caches before exit
+        console.log('Saving caches...');
+        await saveUserCache();
+        await saveServerCache();
+        console.log('Caches saved.');
+
+        // Close database pool
+        await db.closePool();
+
+        // Destroy Discord client
+        client.destroy();
+        console.log('Bot shutdown complete.');
+
+        process.exit(0);
+    } catch (error) {
+        console.error('Error during shutdown:', error);
+        process.exit(1);
+    }
+}
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
 client.login(process.env.DISCORD_TOKEN);
