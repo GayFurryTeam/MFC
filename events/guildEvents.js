@@ -114,8 +114,7 @@ module.exports = [
             await moderateAssociationGame(message);
 
             // Feature: Counting Game
-            const config = getConfig();
-            if (message.channel.id === config.channels.countingChannelId) {
+            if (message.channel.id === config.channels?.countingChannelId) {
                 await countingService.handleMessage(message);
             }
         },
