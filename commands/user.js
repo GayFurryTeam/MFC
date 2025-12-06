@@ -8,75 +8,6 @@ const {
 } = require('discord.js');
 const { getMemberAutocomplete, resolveMember } = require('../utils/memberResolver');
 
-// User Flags - ці бейджі повертаються через user.flags.toArray()
-const BADGES = {
-    // Staff & Partner
-    Staff: '<:discordstaff:1234567890>',
-    Partner: '<:discordpartner:1234567890>',
-    
-    // HypeSquad
-    Hypesquad: '<:hypesquadevents:1234567890>', // HypeSquad Events
-    HypeSquadOnlineHouse1: '<:hypesquadbravery:1446964268812730378>', // Bravery
-    HypeSquadOnlineHouse2: '<:hypesquadbrilliance:1446964269941002260>', // Brilliance
-    HypeSquadOnlineHouse3: '<:hypesquadbalance:1446964267227152465>', // Balance
-    
-    // Bug Hunters
-    BugHunterLevel1: '<:discordbughunter1:1446964253545464042>',
-    BugHunterLevel2: '<:discordbughunter2:1446964254891577428>',
-    
-    // Early Supporter & Developers
-    PremiumEarlySupporter: '<:discordearlysupporter:1446964256523292812>',
-    VerifiedDeveloper: '<:discordbotdev:1446964252647624929>', // Early Verified Bot Developer
-    ActiveDeveloper: '<:activedeveloper:1446964203784110121>',
-    
-    // Bot & Moderator
-    VerifiedBot: '<:Verified:1446964283303788604>',
-    CertifiedModerator: '<:discordmod:1446964257508818945>', // Moderator Programs Alumni
-    BotHTTPInteractions: '<:bothttp:1234567890>',
-    
-    // Quest & Special (якщо доступні через flags)
-    CompletedQuest: '<:quest:1446966635033399468>',
-    UsesAutomod: '<:automod:1446964205705105699>',
-    
-    // System flags (зазвичай не показуються публічно)
-    Spammer: '🚫',
-    Quarantined: '⚠️',
-    TeamPseudoUser: '👥',
-    System: '⚙️'
-};
-
-// Server Booster бейджі - визначаються через member.premiumSince, НЕ через user.flags
-// Nitro бейджі (Bronze, Silver, Gold, тощо) НЕ доступні через Discord API для ботів
-const BOOSTER_BADGES = [
-    { months: 24, emoji: '<:discordboost9:1446964250995065077>' },
-    { months: 18, emoji: '<:discordboost8:1446964249657344173>' },
-    { months: 15, emoji: '<:discordboost7:1446964248373887036>' },
-    { months: 12, emoji: '<:discordboost6:1446964246721073232>' },
-    { months: 9, emoji: '<:discordboost5:1446964244917784586>' },
-    { months: 6, emoji: '<:discordboost4:1446964241591697543>' },
-    { months: 3, emoji: '<:discordboost3:1446964239762718781>' },
-    { months: 2, emoji: '<:discordboost2:1446964236642156544>' },
-    { months: 1, emoji: '<:discordboost1:1446964234142617745>' },
-    { months: 0, emoji: '<:discordboost1:1446964234142617745>' }
-];
-
-// Функція для отримання бустер бейджу за тривалістю
-function getBoosterBadge(premiumSince) {
-    if (!premiumSince) return null;
-    
-    const now = new Date();
-    const boostStart = new Date(premiumSince);
-    const monthsDiff = (now.getFullYear() - boostStart.getFullYear()) * 12 
-                     + (now.getMonth() - boostStart.getMonth());
-    
-    for (const tier of BOOSTER_BADGES) {
-        if (monthsDiff >= tier.months) {
-            return tier.emoji;
-        }
-    }
-    return BOOSTER_BADGES[BOOSTER_BADGES.length - 1].emoji;
-}
-
 
 function formatDate(date) {
     return `<t:${Math.floor(date.getTime() / 1000)}:F> (<t:${Math.floor(date.getTime() / 1000)}:R>)`;
@@ -243,26 +174,7 @@ module.exports = {
                 }
             }
         }
-
-        // Badges
-        const flags = fetchedUser.flags?.toArray() || [];
-        const badgeEmojis = flags.map(f => BADGES[f] || `\`${f}\``);
-        
-        // Додаємо Server Booster бейдж якщо учасник бустить сервер
-        const boosterBadge = getBoosterBadge(member.premiumSince);
-        if (boosterBadge) {
-            badgeEmojis.push(boosterBadge);
-        }
-        
-        if (badgeEmojis.length > 0) {
-            container.addSeparatorComponents(sep => sep);
-            container.addTextDisplayComponents(
-                td => td.setContent('**🏅 Значки**'),
-                td => td.setContent(badgeEmojis.join(' '))
-            );
-        }
-
-        // Banner
+        // Global Banner (separate from server profile)
         if (fetchedUser.banner) {
             container.addSeparatorComponents(sep => sep);
             container.addTextDisplayComponents(
@@ -270,10 +182,50 @@ module.exports = {
             );
             container.addMediaGalleryComponents(gallery =>
                 gallery.addItems(item =>
-                    item.setURL(fetchedUser.bannerURL({ size: 1024, dynamic: true }))
-                        .setDescription('Банер користувача')
+                    item.setURL(fetchedUser.bannerURL({ size: 1024 }))
+                        .setDescription('Глобальний банер')
                 )
             );
+        }
+        
+        // Server Profile section (Nitro feature: per-server avatar and banner)
+        const hasServerAvatar = member.avatar !== null;
+        
+        // Fetch server-specific banner via API (Nitro feature)
+        let serverBannerHash = null;
+        try {
+            const memberData = await fetch(`https://discord.com/api/v10/guilds/${interaction.guild.id}/members/${user.id}`, {
+                headers: { 'Authorization': `Bot ${interaction.client.token}` }
+            }).then(r => r.json());
+            serverBannerHash = memberData.banner || null;
+        } catch (e) {
+            // Ignore errors
+        }
+        
+        // Show server profile only if user has Nitro customizations for this server
+        if (hasServerAvatar || serverBannerHash) {
+            container.addSeparatorComponents(sep => sep);
+            container.addTextDisplayComponents(
+                td => td.setContent('**🏠 Профіль на сервері**')
+            );
+            
+            const serverItems = [];
+            
+            if (hasServerAvatar) {
+                const serverAvatarUrl = member.displayAvatarURL({ size: 1024, extension: 'png' });
+                serverItems.push(item => item.setURL(serverAvatarUrl).setDescription('Аватар на сервері'));
+            }
+            
+            if (serverBannerHash) {
+                const ext = serverBannerHash.startsWith('a_') ? 'gif' : 'png';
+                const serverBannerUrl = `https://cdn.discordapp.com/guilds/${interaction.guild.id}/users/${user.id}/banners/${serverBannerHash}.${ext}?size=1024`;
+                serverItems.push(item => item.setURL(serverBannerUrl).setDescription('Банер на сервері'));
+            }
+            
+            container.addMediaGalleryComponents(gallery => {
+                serverItems.forEach(itemFn => gallery.addItems(itemFn));
+                return gallery;
+            });
         }
 
         // Permissions summary
