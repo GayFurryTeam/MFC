@@ -107,7 +107,7 @@ async function buildFullUserContainer(client, guild, member, fetchedUser, clan) 
         td => td.setContent(`**Ролі (${member.roles.cache.size - 1}):** ${rolesText}`)
     );
 
-    // Status
+    // Status & Activity
     if (member.presence) {
         container.addSeparatorComponents(sep => sep);
         const status = member.presence.status;
@@ -116,19 +116,66 @@ async function buildFullUserContainer(client, guild, member, fetchedUser, clan) 
             td => td.setContent(`${getStatusEmoji(status)} ${status.charAt(0).toUpperCase() + status.slice(1)}`)
         );
 
-        const activity = member.presence.activities[0];
-        if (activity) {
-            let activityText = '';
+        // Process all activities
+        for (const activity of member.presence.activities) {
+            const activityLines = [];
+
             switch (activity.type) {
-                case 0: activityText = `🎮 Грає в ${activity.name}`; break;
-                case 1: activityText = `📺 Стрімить ${activity.name}`; break;
-                case 2: activityText = `🎧 Слухає ${activity.name}`; break;
-                case 3: activityText = `📺 Дивиться ${activity.name}`; break;
-                case 4: activityText = `💬 ${activity.state || activity.name}`; break;
-                case 5: activityText = `🏆 Змагається в ${activity.name}`; break;
+                case 0: // Playing
+                    activityLines.push(`🎮 **Грає в** ${activity.name}`);
+                    if (activity.details) activityLines.push(`└ ${activity.details}`);
+                    if (activity.state) activityLines.push(`└ ${activity.state}`);
+                    if (activity.timestamps?.start) {
+                        const elapsed = Math.floor((Date.now() - activity.timestamps.start) / 60000);
+                        const hours = Math.floor(elapsed / 60);
+                        const mins = elapsed % 60;
+                        activityLines.push(`└ ⏱️ ${hours > 0 ? `${hours}г ` : ''}${mins}хв`);
+                    }
+                    break;
+
+                case 1: // Streaming
+                    activityLines.push(`📺 **Стрімить** ${activity.name}`);
+                    if (activity.details) activityLines.push(`└ ${activity.details}`);
+                    if (activity.url) activityLines.push(`└ [Дивитись](${activity.url})`);
+                    break;
+
+                case 2: // Listening
+                    if (activity.name === 'Spotify') {
+                        activityLines.push(`🎧 **Слухає Spotify**`);
+                        if (activity.details) activityLines.push(`└ 🎵 ${activity.details}`); // Song name
+                        if (activity.state) activityLines.push(`└ 👤 ${activity.state}`); // Artist
+                        if (activity.assets?.largeText) activityLines.push(`└ 💿 ${activity.assets.largeText}`); // Album
+                    } else {
+                        activityLines.push(`🎧 **Слухає** ${activity.name}`);
+                        if (activity.details) activityLines.push(`└ ${activity.details}`);
+                        if (activity.state) activityLines.push(`└ ${activity.state}`);
+                    }
+                    break;
+
+                case 3: // Watching
+                    activityLines.push(`📺 **Дивиться** ${activity.name}`);
+                    if (activity.details) activityLines.push(`└ ${activity.details}`);
+                    if (activity.state) activityLines.push(`└ ${activity.state}`);
+                    break;
+
+                case 4: // Custom Status
+                    const emoji = activity.emoji ? (activity.emoji.id ? `<:${activity.emoji.name}:${activity.emoji.id}>` : activity.emoji.name) : '';
+                    const stateText = activity.state || '';
+                    if (emoji || stateText) {
+                        activityLines.push(`💬 ${emoji} ${stateText}`.trim());
+                    }
+                    break;
+
+                case 5: // Competing
+                    activityLines.push(`🏆 **Змагається в** ${activity.name}`);
+                    if (activity.details) activityLines.push(`└ ${activity.details}`);
+                    break;
             }
-            if (activityText) {
-                container.addTextDisplayComponents(td => td.setContent(activityText));
+
+            if (activityLines.length > 0) {
+                container.addTextDisplayComponents(
+                    td => td.setContent(activityLines.join('\n'))
+                );
             }
         }
     }
