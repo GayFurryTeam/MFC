@@ -79,9 +79,16 @@ module.exports = {
             // Treat as invite code
             serverData = await fetchServerByInvite(interaction.client, input);
             if (!serverData) {
-                return interaction.editReply({
-                    content: '❌ Не вдалося отримати інформацію. Перевірте інвайт-посилання.'
-                });
+                // Try to find in cache by name or invite code
+                const cachedServers = searchCachedServers(input);
+                if (cachedServers.length > 0) {
+                    serverData = cachedServers[0];
+                    source = '(з кешу - інвайт прострочений)';
+                } else {
+                    return interaction.editReply({
+                        content: '❌ Інвайт прострочений або недійсний. Сервер не знайдено в кеші.'
+                    });
+                }
             }
         } else {
             return interaction.editReply({

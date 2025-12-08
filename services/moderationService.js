@@ -118,8 +118,8 @@ async function moderateAssociationGame(message) {
     const config = getConfig();
     if (!config.features.associationGame) return false;
 
-    const wordGameChannelId = process.env.WORD_GAME_CHANNEL_ID;
-    if (message.channel.id !== wordGameChannelId) return false;
+    const associationChannelId = config.channels?.associationChannelId;
+    if (!associationChannelId || message.channel.id !== associationChannelId) return false;
 
     // Exempt moderators
     if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
