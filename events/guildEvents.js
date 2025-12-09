@@ -84,6 +84,7 @@ module.exports = [
     {
         name: Events.MessageCreate,
         execute: async (message) => {
+            console.log('[MessageCreate] Received message from:', message.author.tag, 'in channel:', message.channel.id);
             if (message.author.bot) return;
 
             await activityService.updateActivity(message.author.id, message.author.username);
@@ -94,7 +95,7 @@ module.exports = [
                 // Train on every message in this channel
                 await markovService.train(message.content);
 
-                // Generate response if mentioned or random chance (e.g., 5%)
+                // Generate response if mentioned or random chance (e.g., 1%)
                 const isMentioned = message.mentions.has(message.client.user);
                 const shouldRespond = isMentioned || Math.random() < 0.01;
 
@@ -251,6 +252,34 @@ module.exports = [
                     changes,
                     { channelId: getConfig().channels.serverLogs }
                 );
+            }
+        },
+    },
+
+    // --- Member Join Ghost Ping ---
+    {
+        name: Events.GuildMemberAdd,
+        execute: async (member) => {
+            const config = getConfig();
+            if (config.features.ghostPing === false) return;
+
+            const ghostPingChannels = config.ghostPingChannels || [];
+            if (ghostPingChannels.length === 0) return;
+
+            for (const channelId of ghostPingChannels) {
+                try {
+                    const channel = member.guild.channels.cache.get(channelId);
+                    if (!channel) {
+                        console.warn(`[GhostPing] Channel ${channelId} not found.`);
+                        continue;
+                    }
+
+                    // Send ping and immediately delete
+                    const pingMessage = await channel.send(`<@${member.id}>`);
+                    await pingMessage.delete();
+                } catch (error) {
+                    console.error(`[GhostPing] Error in channel ${channelId}:`, error);
+                }
             }
         },
     }

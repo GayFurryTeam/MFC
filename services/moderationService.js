@@ -116,16 +116,24 @@ async function moderateMemeChannel(message) {
  */
 async function moderateAssociationGame(message) {
     const config = getConfig();
+    console.log('[AssociationGame] Feature enabled:', config.features.associationGame);
     if (!config.features.associationGame) return false;
 
     const associationChannelId = config.channels?.associationChannelId;
+    console.log('[AssociationGame] Channel check:', { messageChannel: message.channel.id, configChannel: associationChannelId });
     if (!associationChannelId || message.channel.id !== associationChannelId) return false;
 
+    console.log('[AssociationGame] Passed channel check, processing message...');
+
     // Exempt moderators
-    if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
+    if (message.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
+        console.log('[AssociationGame] User is moderator, skipping');
+        return false;
+    }
 
     const content = message.content.trim();
     const isValid = UKRAINIAN_WORD_REGEX.test(content);
+    console.log('[AssociationGame] Content validation:', { content, isValid });
 
     if (!isValid) {
         try {

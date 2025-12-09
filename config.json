@@ -5,8 +5,14 @@
         "farewellMessages": true,
         "dynamicChannelName": true,
         "autoTagRole": true,
-        "inviteLogging": true
+        "inviteLogging": true,
+        "ghostPing": true
     },
+    "ghostPingChannels": [
+        "1418621131018997770",
+        "1388154831897628785",
+        "1312602966058074122"
+    ],
     "channels": {
         "serverLogs": "1440728304922525728",
         "countingChannelId": "1445069113537073152",
