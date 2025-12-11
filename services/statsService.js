@@ -72,10 +72,18 @@ async function getMemberStats(guild) {
 
 async function updateStats(client) {
     const guildId = process.env.GUILD_ID;
-    if (!guildId) return;
+    if (!guildId) {
+        console.warn('[Stats] GUILD_ID is not set in .env');
+        return;
+    }
 
     const guild = client.guilds.cache.get(guildId);
-    if (!guild) return;
+    if (!guild) {
+        console.warn(`[Stats] Guild ${guildId} not found in cache`);
+        return;
+    }
+    
+    console.log(`[Stats] Updating stats for guild: ${guild.name}`);
 
     // 1. Status Channel
     try {
