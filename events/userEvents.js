@@ -1,6 +1,13 @@
 const { Events } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
 const activityService = require('../services/activityService');
+const fs = require('fs');
+const path = require('path');
+
+function getConfig() {
+    const configPath = path.join(__dirname, '../config.json');
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
 
 module.exports = [
     // --- User Update (Auto-Tag only, no logging) ---
@@ -9,7 +16,8 @@ module.exports = [
         execute: async (oldUser, newUser) => {
             if (newUser.bot) return;
 
-            const guildId = process.env.GUILD_ID;
+            const config = getConfig();
+            const guildId = config.guildId;
             if (!guildId) return;
 
             try {

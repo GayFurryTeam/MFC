@@ -1,8 +1,16 @@
 const { EmbedBuilder } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+
+function getConfig() {
+    const configPath = path.join(__dirname, '../config.json');
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
 
 class Logger {
     static async log(guild, title, description, color = 0x0099FF, fields = [], options = {}) {
-        const logChannelId = options.channelId || process.env.LOG_CHANNEL_ID;
+        const config = getConfig();
+        const logChannelId = options.channelId || config.channels?.serverLogs;
         if (!logChannelId) return;
 
         const channel = guild.channels.cache.get(logChannelId);

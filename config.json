@@ -1,4 +1,5 @@
 {
+    "guildId": "1265987613303509024",
     "features": {
         "memeModeration": false,
         "associationGame": true,
@@ -13,7 +14,12 @@
         "1388154831897628785",
         "1312602966058074122"
     ],
+    "roles": {
+        "furryRoleId": "1397305029781749914"
+    },
     "channels": {
+        "memberCount": "1312603013218570371",
+        "meme": "1312602895119679519",
         "serverLogs": "1440728304922525728",
         "countingChannelId": "1445069113537073152",
         "associationChannelId": "1438093538075349112",

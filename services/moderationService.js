@@ -74,7 +74,7 @@ async function moderateMemeChannel(message) {
     const config = getConfig();
     if (!config.features.memeModeration) return false;
 
-    const memeChannelId = process.env.MEME_CHANNEL_ID;
+    const memeChannelId = config.channels?.meme;
     if (message.channel.id !== memeChannelId) return false;
 
     // Exempt moderators

@@ -1,4 +1,11 @@
 const Logger = require('../utils/logger');
+const fs = require('fs');
+const path = require('path');
+
+function getConfig() {
+    const configPath = path.join(__dirname, '../config.json');
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
 
 const CHANNELS = {
     STATUS: '1445284268657082468',
@@ -71,9 +78,10 @@ async function getMemberStats(guild) {
 }
 
 async function updateStats(client) {
-    const guildId = process.env.GUILD_ID;
+    const config = getConfig();
+    const guildId = config.guildId;
     if (!guildId) {
-        console.warn('[Stats] GUILD_ID is not set in .env');
+        console.warn('[Stats] guildId is not set in config.json');
         return;
     }
 

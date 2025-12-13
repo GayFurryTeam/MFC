@@ -1,3 +1,11 @@
+const fs = require('fs');
+const path = require('path');
+
+function getConfig() {
+    const configPath = path.join(__dirname, '../config.json');
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
+
 const targetGuildId = '1265987613303509024';
 
 /**
@@ -7,8 +15,9 @@ const targetGuildId = '1265987613303509024';
  * @returns {Promise<{action: 'added' | 'removed' | 'none' | 'error', message?: string}>}
  */
 async function checkAndAssignRole(member, user) {
-    const roleId = process.env.FURRY_ROLE_ID;
-    if (!roleId) return { action: 'error', message: 'Role not configured' };
+    const config = getConfig();
+    const roleId = config.roles?.furryRoleId;
+    if (!roleId) return { action: 'error', message: 'furryRoleId not configured in config.json' };
 
     const role = member.guild.roles.cache.get(roleId);
     if (!role) return { action: 'error', message: 'Role not found on server' };

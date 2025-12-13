@@ -1,5 +1,12 @@
 const { Events } = require('discord.js');
 const Logger = require('../utils/logger');
+const fs = require('fs');
+const path = require('path');
+
+function getConfig() {
+    const configPath = path.join(__dirname, '../config.json');
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
 
 const FAREWELL_MESSAGES = [
     "Прощавай, {user}! Ми будемо сумувати.",
@@ -12,8 +19,9 @@ const FAREWELL_MESSAGES = [
 module.exports = {
     name: Events.GuildMemberRemove,
     execute: async (member) => {
+        const config = getConfig();
         // Feature: Farewell Messages
-        const channelId = process.env.MEMBER_COUNT_CHANNEL_ID; // Same channel as member count
+        const channelId = config.channels?.memberCount;
         if (channelId) {
             const channel = member.guild.channels.cache.get(channelId);
             if (channel) {

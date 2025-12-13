@@ -3,6 +3,11 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
+function getConfig() {
+    const configPath = path.join(__dirname, 'config.json');
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
+
 const commands = [];
 const commandsPath = path.join(__dirname, 'commands');
 const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
@@ -30,11 +35,11 @@ const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
 
         // 2. Register Guild Commands (Instant update)
         const data = await rest.put(
-            Routes.applicationGuildCommands(clientId, process.env.GUILD_ID),
+            Routes.applicationGuildCommands(clientId, getConfig().guildId),
             { body: commands },
         );
 
-        console.log(`Successfully reloaded ${data.length} application (/) commands for guild ${process.env.GUILD_ID}.`);
+        console.log(`Successfully reloaded ${data.length} application (/) commands for guild ${getConfig().guildId}.`);
     } catch (error) {
         console.error(error);
     }
