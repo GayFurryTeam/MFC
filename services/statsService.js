@@ -140,7 +140,7 @@ async function updateStats(client) {
         const channel = guild.channels.cache.get(CHANNELS.MEMBERS);
         if (channel) {
             const memberCount = guild.memberCount;
-            const newName = `💖│пухнастиків-${memberCount}`;
+            const newName = `💖・пухнастиків-${memberCount}`;
 
             if (channel.name !== newName) {
                 await channel.setName(newName);

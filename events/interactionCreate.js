@@ -1,5 +1,6 @@
 const { Events, MessageFlags, ContainerBuilder, EmbedBuilder } = require('discord.js');
 const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
+const boosterRolesService = require('../services/boosterRolesService');
 const fs = require('fs');
 const path = require('path');
 
@@ -191,6 +192,12 @@ module.exports = {
                     });
                 }
                 return;
+            }
+
+            // Booster Color Buttons
+            if (customId.startsWith('booster_color_')) {
+                const colorKey = customId.replace('booster_color_', '');
+                return boosterRolesService.handleColorButton(interaction, colorKey);
             }
         }
 

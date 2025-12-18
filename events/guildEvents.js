@@ -6,6 +6,7 @@ const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage, ini
 const countingService = require('../services/countingService');
 const markovService = require('../services/markovService');
 const activityService = require('../services/activityService');
+const boosterRolesService = require('../services/boosterRolesService');
 
 function getConfig() {
     try {
@@ -29,6 +30,7 @@ module.exports = [
 
             await markovService.init();
             await initModeration();
+            await boosterRolesService.init(client);
 
             const channel = client.channels.cache.get(channelId);
             if (channel) {
@@ -280,6 +282,23 @@ module.exports = [
                 } catch (error) {
                     console.error(`[GhostPing] Error in channel ${channelId}:`, error);
                 }
+            }
+        },
+    },
+
+    // --- Booster Role Lost ---
+    {
+        name: Events.GuildMemberUpdate,
+        execute: async (oldMember, newMember) => {
+            const boosterRoleId = boosterRolesService.BOOSTER_ROLE_ID;
+
+            // Check if member lost the booster role
+            const hadBoosterRole = oldMember.roles.cache.has(boosterRoleId);
+            const hasBoosterRole = newMember.roles.cache.has(boosterRoleId);
+
+            if (hadBoosterRole && !hasBoosterRole) {
+                console.log(`[BoosterRoles] ${newMember.user.tag} lost booster role`);
+                await boosterRolesService.handleBoosterLost(newMember);
             }
         },
     }
