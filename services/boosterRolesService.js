@@ -71,7 +71,7 @@ function buildColorSelectionMessage() {
                 .setCustomId('booster_color_red')
                 .setLabel('Червоний')
                 .setEmoji('🔴')
-                .setStyle(ButtonStyle.Danger),
+                .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_orange')
                 .setLabel('Помаранчевий')
@@ -86,7 +86,7 @@ function buildColorSelectionMessage() {
                 .setCustomId('booster_color_green')
                 .setLabel('Зелений')
                 .setEmoji('🟢')
-                .setStyle(ButtonStyle.Success)
+                .setStyle(ButtonStyle.Secondary)
         )
     );
 
@@ -102,7 +102,7 @@ function buildColorSelectionMessage() {
                 .setCustomId('booster_color_blue')
                 .setLabel('Синій')
                 .setEmoji('🔵')
-                .setStyle(ButtonStyle.Primary),
+                .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_purple')
                 .setLabel('Фіолетовий')
@@ -123,7 +123,7 @@ function buildColorSelectionMessage() {
                 .setCustomId('booster_color_reset')
                 .setLabel('Скинути колір')
                 .setEmoji('🗑️')
-                .setStyle(ButtonStyle.Secondary)
+                .setStyle(ButtonStyle.Danger)
         )
     );
 
