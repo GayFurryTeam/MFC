@@ -70,22 +70,22 @@ function buildColorSelectionMessage() {
             new ButtonBuilder()
                 .setCustomId('booster_color_red')
                 .setLabel('Червоний')
-                .setEmoji('🔴')
+                .setEmoji(':heart:')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_orange')
                 .setLabel('Помаранчевий')
-                .setEmoji('🟠')
+                .setEmoji(':orange_heart:')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_yellow')
                 .setLabel('Жовтий')
-                .setEmoji('🟡')
+                .setEmoji(':yellow_heart:')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_green')
                 .setLabel('Зелений')
-                .setEmoji('🟢')
+                .setEmoji(':green_heart:')
                 .setStyle(ButtonStyle.Secondary)
         )
     );
@@ -96,22 +96,22 @@ function buildColorSelectionMessage() {
             new ButtonBuilder()
                 .setCustomId('booster_color_cyan')
                 .setLabel('Блакитний')
-                .setEmoji('🩵')
+                .setEmoji(':light_blue_heart:')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_blue')
                 .setLabel('Синій')
-                .setEmoji('🔵')
+                .setEmoji(':blue_heart:')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_purple')
                 .setLabel('Фіолетовий')
-                .setEmoji('🟣')
+                .setEmoji(':purple_heart:')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder()
                 .setCustomId('booster_color_pink')
                 .setLabel('Рожевий')
-                .setEmoji('💗')
+                .setEmoji(':pink_heart:')
                 .setStyle(ButtonStyle.Secondary)
         )
     );
