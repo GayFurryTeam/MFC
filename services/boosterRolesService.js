@@ -2,14 +2,14 @@ const { ContainerBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('
 
 // Color roles configuration
 const COLOR_ROLES = {
-    'red': { id: '1451305796896821353', color: 0xff0033, name: 'Червоний', emoji: '🔴' },
-    'orange': { id: '1451305887489855690', color: 0xff6a00, name: 'Помаранчевий', emoji: '🟠' },
-    'yellow': { id: '1451305895068962979', color: 0xffff00, name: 'Жовтий', emoji: '🟡' },
-    'green': { id: '1451305897958703254', color: 0x00ff00, name: 'Зелений', emoji: '🟢' },
-    'cyan': { id: '1451306512696737873', color: 0x00d4ff, name: 'Блакитний', emoji: '🩵' },
-    'blue': { id: '1451305900911493201', color: 0x0072ff, name: 'Синій', emoji: '🔵' },
-    'purple': { id: '1451305905047208008', color: 0xcc00ff, name: 'Фіолетовий', emoji: '🟣' },
-    'pink': { id: '1451306509928759338', color: 0xff5f9e, name: 'Рожевий', emoji: '💗' }
+    'red': { id: '1451305796896821353', color: 0xff0033, name: 'Червоний', emoji: ':heart:' },
+    'orange': { id: '1451305887489855690', color: 0xff6a00, name: 'Помаранчевий', emoji: ':orange_heart:' },
+    'yellow': { id: '1451305895068962979', color: 0xffff00, name: 'Жовтий', emoji: ':yellow_heart:' },
+    'green': { id: '1451305897958703254', color: 0x00ff00, name: 'Зелений', emoji: ':green_heart:' },
+    'cyan': { id: '1451306512696737873', color: 0x00d4ff, name: 'Блакитний', emoji: ':light_blue_heart:' },
+    'blue': { id: '1451305900911493201', color: 0x0072ff, name: 'Синій', emoji: ':blue_heart:' },
+    'purple': { id: '1451305905047208008', color: 0xcc00ff, name: 'Фіолетовий', emoji: ':purple_heart:' },
+    'pink': { id: '1451306509928759338', color: 0xff5f9e, name: 'Рожевий', emoji: ':pink_heart:' }
 };
 
 const BOOSTER_ROLE_ID = '1280773923411333192';
