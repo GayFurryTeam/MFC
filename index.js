@@ -1,7 +1,12 @@
 const { Client, GatewayIntentBits, Collection, Partials } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-require('dotenv').config();
+
+// Only load .env file for local development
+// In Coolify, environment variables are already set
+if (!process.env.DISCORD_TOKEN) {
+    require('dotenv').config();
+}
 const db = require('./db');
 const { saveCache: saveUserCache } = require('./utils/userCache');
 const { saveCache: saveServerCache } = require('./utils/serverCache');

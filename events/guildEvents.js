@@ -290,7 +290,11 @@ module.exports = [
     {
         name: Events.GuildMemberUpdate,
         execute: async (oldMember, newMember) => {
-            const boosterRoleId = boosterRolesService.BOOSTER_ROLE_ID;
+            const config = getConfig();
+            if (!config.features?.boosterRoles) return;
+            
+            const boosterRoleId = boosterRolesService.getBoosterRoleId();
+            if (!boosterRoleId) return;
 
             // Check if member lost the booster role
             const hadBoosterRole = oldMember.roles.cache.has(boosterRoleId);

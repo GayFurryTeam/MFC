@@ -1,36 +1,62 @@
 const { ContainerBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
-
-// Color roles configuration
-const COLOR_ROLES = {
-    'red': { id: '1451305796896821353', color: 0xff0033, name: 'Червоний', emoji: '❤️' },
-    'orange': { id: '1451305887489855690', color: 0xff6a00, name: 'Помаранчевий', emoji: '🧡' },
-    'yellow': { id: '1451305895068962979', color: 0xffff00, name: 'Жовтий', emoji: '💛' },
-    'green': { id: '1451305897958703254', color: 0x00ff00, name: 'Зелений', emoji: '💚' },
-    'cyan': { id: '1451306512696737873', color: 0x00d4ff, name: 'Блакитний', emoji: '🩵' },
-    'blue': { id: '1451305900911493201', color: 0x0072ff, name: 'Синій', emoji: '💙' },
-    'purple': { id: '1451305905047208008', color: 0xcc00ff, name: 'Фіолетовий', emoji: '💜' },
-    'pink': { id: '1451306509928759338', color: 0xff5f9e, name: 'Рожевий', emoji: '🩷' }
-};
-
-const BOOSTER_ROLE_ID = '1280773923411333192';
-const BOOSTER_CHANNEL_ID = '1451303104514625629';
+const fs = require('fs');
+const path = require('path');
 
 /**
- * Get all color role IDs
+ * Get config dynamically (not cached)
+ * @returns {Object} Config object
+ */
+function getConfig() {
+    try {
+        const configPath = path.join(__dirname, '../config.json');
+        return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    } catch (error) {
+        console.error('[BoosterRoles] Failed to load config:', error.message);
+        return { features: {}, boosterRoles: {} };
+    }
+}
+
+/**
+ * Get all color role IDs from config
+ * @returns {string[]} Array of role IDs
  */
 function getColorRoleIds() {
-    return Object.values(COLOR_ROLES).map(role => role.id);
+    const config = getConfig();
+    const colors = config.boosterRoles?.colors || {};
+    return Object.values(colors).map(c => c.roleId);
+}
+
+/**
+ * Get booster role ID from config
+ * @returns {string|null} Booster role ID
+ */
+function getBoosterRoleId() {
+    return getConfig().boosterRoles?.boosterRoleId || null;
+}
+
+/**
+ * Get colors configuration
+ * @returns {Object} Colors object
+ */
+function getColors() {
+    return getConfig().boosterRoles?.colors || {};
 }
 
 /**
  * Check if member is a booster
+ * @param {import('discord.js').GuildMember} member 
+ * @returns {boolean}
  */
 function isBooster(member) {
-    return member.roles.cache.has(BOOSTER_ROLE_ID);
+    const boosterRoleId = getBoosterRoleId();
+    if (!boosterRoleId) return false;
+    return member.roles.cache.has(boosterRoleId);
 }
 
 /**
  * Get member's current color role (if any)
+ * @param {import('discord.js').GuildMember} member 
+ * @returns {import('discord.js').Role|undefined}
  */
 function getCurrentColorRole(member) {
     const colorRoleIds = getColorRoleIds();
@@ -38,11 +64,43 @@ function getCurrentColorRole(member) {
 }
 
 /**
+ * Build color buttons dynamically from config
+ * @param {Object} colors - Colors configuration object
+ * @returns {ButtonBuilder[][]} Array of button rows
+ */
+function buildColorButtons(colors) {
+    const colorEntries = Object.entries(colors);
+    const rows = [];
+    
+    // Split into rows of 4 buttons each
+    for (let i = 0; i < colorEntries.length; i += 4) {
+        const rowColors = colorEntries.slice(i, i + 4);
+        const buttons = rowColors.map(([key, data]) =>
+            new ButtonBuilder()
+                .setCustomId(`booster_color_${key}`)
+                .setLabel(data.name)
+                .setEmoji(data.emoji)
+                .setStyle(ButtonStyle.Secondary)
+        );
+        rows.push(buttons);
+    }
+    
+    return rows;
+}
+
+/**
  * Build the V2 Components message for booster color selection
+ * @returns {ContainerBuilder}
  */
 function buildColorSelectionMessage() {
+    const config = getConfig();
+    const boosterConfig = config.boosterRoles || {};
+    const colors = boosterConfig.colors || {};
+    const accentColor = parseInt(boosterConfig.accentColor || '0xff73fa', 16);
+    const thumbnailUrl = boosterConfig.thumbnailUrl || 'https://cdn.discordapp.com/emojis/1136281571979378758.gif';
+
     const container = new ContainerBuilder()
-        .setAccentColor(0xff73fa);
+        .setAccentColor(accentColor);
 
     // Header
     container.addSectionComponents(section =>
@@ -53,7 +111,7 @@ function buildColorSelectionMessage() {
                 td => td.setContent('Оберіть свій унікальний колір нікнейму:')
             )
             .setThumbnailAccessory(thumb =>
-                thumb.setURL('https://cdn.discordapp.com/emojis/1136281571979378758.gif')
+                thumb.setURL(thumbnailUrl)
             )
     );
 
@@ -64,57 +122,11 @@ function buildColorSelectionMessage() {
         td => td.setContent('🎨 **Доступні кольори:**')
     );
 
-    // First row of buttons (4 colors)
-    container.addActionRowComponents(ar =>
-        ar.setComponents(
-            new ButtonBuilder()
-                .setCustomId('booster_color_red')
-                .setLabel('Червоний')
-                .setEmoji('❤️')
-                .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder()
-                .setCustomId('booster_color_orange')
-                .setLabel('Помаранчевий')
-                .setEmoji('🧡')
-                .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder()
-                .setCustomId('booster_color_yellow')
-                .setLabel('Жовтий')
-                .setEmoji('💛')
-                .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder()
-                .setCustomId('booster_color_green')
-                .setLabel('Зелений')
-                .setEmoji('💚')
-                .setStyle(ButtonStyle.Secondary)
-        )
-    );
-
-    // Second row of buttons (4 colors)
-    container.addActionRowComponents(ar =>
-        ar.setComponents(
-            new ButtonBuilder()
-                .setCustomId('booster_color_cyan')
-                .setLabel('Блакитний')
-                .setEmoji('🩵')
-                .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder()
-                .setCustomId('booster_color_blue')
-                .setLabel('Синій')
-                .setEmoji('💙')
-                .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder()
-                .setCustomId('booster_color_purple')
-                .setLabel('Фіолетовий')
-                .setEmoji('💜')
-                .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder()
-                .setCustomId('booster_color_pink')
-                .setLabel('Рожевий')
-                .setEmoji('🩷')
-                .setStyle(ButtonStyle.Secondary)
-        )
-    );
+    // Dynamically generated button rows
+    const buttonRows = buildColorButtons(colors);
+    for (const buttons of buttonRows) {
+        container.addActionRowComponents(ar => ar.setComponents(...buttons));
+    }
 
     // Reset button
     container.addActionRowComponents(ar =>
@@ -140,14 +152,29 @@ function buildColorSelectionMessage() {
 
 /**
  * Initialize booster roles channel - clear and send new message
+ * @param {import('discord.js').Client} client 
  */
 async function init(client) {
+    const config = getConfig();
+    
+    // Check if feature is enabled
+    if (!config.features?.boosterRoles) {
+        console.log('[BoosterRoles] Feature disabled in config, skipping initialization.');
+        return;
+    }
+
+    const channelId = config.boosterRoles?.channelId;
+    if (!channelId) {
+        console.warn('[BoosterRoles] No channel ID configured.');
+        return;
+    }
+
     console.log('[BoosterRoles] Initializing...');
 
     try {
-        const channel = client.channels.cache.get(BOOSTER_CHANNEL_ID);
+        const channel = client.channels.cache.get(channelId);
         if (!channel) {
-            console.warn(`[BoosterRoles] Channel ${BOOSTER_CHANNEL_ID} not found.`);
+            console.warn(`[BoosterRoles] Channel ${channelId} not found in cache.`);
             return;
         }
 
@@ -163,6 +190,8 @@ async function init(client) {
         for (const msg of oldMessages.values()) {
             try {
                 await msg.delete();
+                // Small delay to respect rate limits
+                await new Promise(r => setTimeout(r, 300));
             } catch (e) {
                 // Ignore errors for already deleted messages
             }
@@ -183,15 +212,19 @@ async function init(client) {
 
 /**
  * Handle color button press
+ * @param {import('discord.js').ButtonInteraction} interaction 
+ * @param {string} colorKey 
  */
 async function handleColorButton(interaction, colorKey) {
+    // Defer to prevent race conditions
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    
     const member = interaction.member;
 
     // Check if user is a booster
     if (!isBooster(member)) {
-        return interaction.reply({
-            content: '❌ Ця функція доступна лише для бустерів сервера!\n\n💎 Підтримайте сервер бустом, щоб отримати доступ до унікальних кольорів!',
-            flags: MessageFlags.Ephemeral
+        return interaction.editReply({
+            content: '❌ Ця функція доступна лише для бустерів сервера!\n\n💎 Підтримайте сервер бустом, щоб отримати доступ до унікальних кольорів!'
         });
     }
 
@@ -200,24 +233,22 @@ async function handleColorButton(interaction, colorKey) {
         const currentRole = getCurrentColorRole(member);
         if (currentRole) {
             await member.roles.remove(currentRole);
-            return interaction.reply({
-                content: '✅ Ваш кольоровий нікнейм було скинуто!',
-                flags: MessageFlags.Ephemeral
+            return interaction.editReply({
+                content: '✅ Ваш кольоровий нікнейм було скинуто!'
             });
         } else {
-            return interaction.reply({
-                content: '❌ У вас немає кольорової ролі для скидання.',
-                flags: MessageFlags.Ephemeral
+            return interaction.editReply({
+                content: '❌ У вас немає кольорової ролі для скидання.'
             });
         }
     }
 
-    // Get the color role
-    const colorData = COLOR_ROLES[colorKey];
+    // Get the color role from config
+    const colors = getColors();
+    const colorData = colors[colorKey];
     if (!colorData) {
-        return interaction.reply({
-            content: '❌ Невідомий колір.',
-            flags: MessageFlags.Ephemeral
+        return interaction.editReply({
+            content: '❌ Невідомий колір.'
         });
     }
 
@@ -229,25 +260,29 @@ async function handleColorButton(interaction, colorKey) {
         }
 
         // Add new color role
-        await member.roles.add(colorData.id);
+        await member.roles.add(colorData.roleId);
 
-        return interaction.reply({
-            content: `✅ Вітаю! Тепер твій нікнейм має колір **${colorData.name}** ${colorData.emoji}`,
-            flags: MessageFlags.Ephemeral
+        return interaction.editReply({
+            content: `✅ Вітаю! Тепер твій нікнейм має колір **${colorData.name}** ${colorData.emoji}`
         });
     } catch (error) {
         console.error('[BoosterRoles] Failed to update roles:', error);
-        return interaction.reply({
-            content: '❌ Не вдалося оновити роль. Спробуйте пізніше.',
-            flags: MessageFlags.Ephemeral
+        return interaction.editReply({
+            content: '❌ Не вдалося оновити роль. Спробуйте пізніше.'
         });
     }
 }
 
 /**
  * Handle member losing booster role - remove color role and send DM
+ * @param {import('discord.js').GuildMember} member 
  */
 async function handleBoosterLost(member) {
+    const config = getConfig();
+    
+    // Check if feature is enabled
+    if (!config.features?.boosterRoles) return;
+    
     const currentRole = getCurrentColorRole(member);
 
     if (currentRole) {
@@ -278,6 +313,6 @@ module.exports = {
     isBooster,
     getColorRoleIds,
     getCurrentColorRole,
-    BOOSTER_ROLE_ID,
-    COLOR_ROLES
+    getBoosterRoleId,
+    getColors
 };

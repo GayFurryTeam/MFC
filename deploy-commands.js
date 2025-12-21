@@ -1,7 +1,11 @@
 const { REST, Routes } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-require('dotenv').config();
+
+// Only load .env file for local development
+if (!process.env.DISCORD_TOKEN) {
+    require('dotenv').config();
+}
 
 function getConfig() {
     const configPath = path.join(__dirname, 'config.json');
