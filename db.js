@@ -1,13 +1,11 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
-// NOTE: Supabase uses self-signed certificates, so we must disable verification.
-// This is safe because we're connecting to a trusted provider over HTTPS.
+// SSL disabled for Coolify internal PostgreSQL
+// For Supabase/external providers, set ssl: { rejectUnauthorized: false }
 const pool = new Pool({
     connectionString: process.env.DB_CONNECTION_STRING,
-    ssl: {
-        rejectUnauthorized: false
-    }
+    ssl: false
 });
 
 pool.on('error', (err, client) => {
