@@ -33,11 +33,13 @@ class MarkovService {
     tokenize(text) {
         // Regex explanation:
         // 1. URLs: https?:\/\/[^\s]+
-        // 2. Discord Mentions/Channels/Roles: <[@#&]!?[0-9]+>
-        // 3. Custom Emojis: <a?:[a-zA-Z0-9_]+:[0-9]+>
-        // 4. Words (letters, numbers, apostrophes, dashes): [\p{L}\p{N}'-]+
-        // 5. Punctuation: [.,!?;:]
-        const regex = /https?:\/\/[^\s]+|<[@#&]!?[0-9]+>|<a?:[a-zA-Z0-9_]+:[0-9]+>|[\p{L}\p{N}'-]+|[.,!?;:]/gu;
+        // 2. Discord User Mentions: <@!?[0-9]+> (NOT roles with &)
+        // 3. Discord Channels: <#[0-9]+>
+        // 4. Custom Emojis: <a?:[a-zA-Z0-9_]+:[0-9]+>
+        // 5. Words (letters, numbers, apostrophes, dashes): [\p{L}\p{N}'-]+
+        // 6. Punctuation: [.,!?;:]
+        // Note: Role mentions (<@&ID>) are intentionally excluded
+        const regex = /https?:\/\/[^\s]+|<@!?[0-9]+>|<#[0-9]+>|<a?:[a-zA-Z0-9_]+:[0-9]+>|[\p{L}\p{N}'-]+|[.,!?;:]/gu;
         return text.match(regex) || [];
     }
 
