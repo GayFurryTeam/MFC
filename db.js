@@ -1,10 +1,5 @@
 const { Pool } = require('pg');
-
-// Only load .env file for local development
-// In Coolify, environment variables are already set
-if (!process.env.DB_CONNECTION_STRING) {
-    require('dotenv').config();
-}
+require('dotenv').config();
 
 // NOTE: Supabase uses self-signed certificates, so we must disable verification.
 // This is safe because we're connecting to a trusted provider over HTTPS.
