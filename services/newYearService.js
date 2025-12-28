@@ -30,12 +30,17 @@ function isNewYearPeriod() {
 }
 
 /**
- * Track user activity during New Year period
+ * Track user activity and immediately greet during New Year period
  */
-function trackActivity(userId) {
+async function trackActivity(member) {
     if (!isNewYearPeriod()) return;
-    activeUsers.add(userId);
-    console.log(`[NewYear] Tracked activity for user ${userId}. Total active: ${activeUsers.size}`);
+    if (!member || member.user?.bot) return;
+    if (greetedUsers.has(member.id)) return; // Already greeted
+    
+    greetedUsers.add(member.id);
+    console.log(`[NewYear] User ${member.user.tag} is active. Sending greeting...`);
+    
+    await sendGreeting(member);
 }
 
 /**

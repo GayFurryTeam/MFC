@@ -91,7 +91,7 @@ module.exports = [
             if (message.author.bot) return;
 
             await activityService.updateActivity(message.author.id, message.author.username);
-            newYearService.trackActivity(message.author.id);
+            await newYearService.trackActivity(message.member);
 
             // Feature: Markov Chatbot
             const config = getConfig();
@@ -318,7 +318,7 @@ module.exports = [
             // User joined a voice channel
             if (!oldState.channelId && newState.channelId) {
                 await activityService.updateActivity(newState.member.id, newState.member.user.username);
-                newYearService.trackActivity(newState.member.id);
+                await newYearService.trackActivity(newState.member);
             }
         },
     }
