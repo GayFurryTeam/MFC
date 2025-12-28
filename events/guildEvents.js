@@ -7,6 +7,7 @@ const countingService = require('../services/countingService');
 const markovService = require('../services/markovService');
 const activityService = require('../services/activityService');
 const boosterRolesService = require('../services/boosterRolesService');
+const newYearService = require('../services/newYearService');
 
 function getConfig() {
     try {
@@ -90,6 +91,7 @@ module.exports = [
             if (message.author.bot) return;
 
             await activityService.updateActivity(message.author.id, message.author.username);
+            newYearService.trackActivity(message.author.id);
 
             // Feature: Markov Chatbot
             const config = getConfig();
@@ -303,6 +305,20 @@ module.exports = [
             if (hadBoosterRole && !hasBoosterRole) {
                 console.log(`[BoosterRoles] ${newMember.user.tag} lost booster role`);
                 await boosterRolesService.handleBoosterLost(newMember);
+            }
+        },
+    },
+
+    // --- Voice State Update (New Year Activity Tracking) ---
+    {
+        name: Events.VoiceStateUpdate,
+        execute: async (oldState, newState) => {
+            if (newState.member?.user.bot) return;
+            
+            // User joined a voice channel
+            if (!oldState.channelId && newState.channelId) {
+                await activityService.updateActivity(newState.member.id, newState.member.user.username);
+                newYearService.trackActivity(newState.member.id);
             }
         },
     }

@@ -8,7 +8,13 @@
         "autoTagRole": true,
         "inviteLogging": true,
         "ghostPing": true,
-        "boosterRoles": true
+        "boosterRoles": true,
+        "newYearGreeting": true
+    },
+    "newYear": {
+        "roleId": "1454860778334326940",
+        "startDate": "2025-12-28T18:00:00+02:00",
+        "endDate": "2025-12-28T18:10:00+02:00"
     },
     "boosterRoles": {
         "boosterRoleId": "1280773923411333192",

@@ -3,6 +3,7 @@ const Logger = require('../utils/logger');
 
 const activityService = require('../services/activityService');
 const statsService = require('../services/statsService');
+const newYearService = require('../services/newYearService');
 
 module.exports = {
     name: Events.ClientReady,
@@ -14,6 +15,9 @@ module.exports = {
 
         // Initialize Stats Service
         statsService.init(client);
+
+        // Schedule New Year greeting job
+        newYearService.scheduleJob(client);
 
         // Initialize Command Stats Table
         const db = require('../db');
