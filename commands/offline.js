@@ -4,7 +4,7 @@ const activityService = require('../services/activityService');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('offline')
-        .setDescription('Показати учасників, які не були онлайн більше 7 днів')
+        .setDescription('Показати учасників, які не були онлайн більше 30 днів')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     async execute(interaction) {
         await interaction.deferReply({ ephemeral: true });
@@ -20,7 +20,7 @@ module.exports = {
             }
         }
 
-        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const inactiveMembers = [];
 
         for (const member of guild.members.cache.values()) {
@@ -39,7 +39,7 @@ module.exports = {
 
             let isInactive = false;
             if (lastSeen) {
-                if (new Date(lastSeen) < sevenDaysAgo) {
+                if (new Date(lastSeen) < thirtyDaysAgo) {
                     isInactive = true;
                 }
             } else {
@@ -87,14 +87,14 @@ module.exports = {
 
         if (chunks.length === 0) {
             const embed = new EmbedBuilder()
-                .setTitle('Учасники офлайн > 7 днів')
+                .setTitle('Учасники офлайн > 30 днів')
                 .setColor(0xFF0000)
                 .setDescription('Всі учасники активні!');
             await interaction.editReply({ embeds: [embed] });
         } else {
             // Send first chunk
             const embed = new EmbedBuilder()
-                .setTitle(`Учасники офлайн > 7 днів (${inactiveMembers.length})`)
+                .setTitle(`Учасники офлайн > 30 днів (${inactiveMembers.length})`)
                 .setColor(0xFF0000)
                 .setDescription(chunks[0]);
 
