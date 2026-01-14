@@ -22,15 +22,66 @@ async function setBirthday(userId, day, month, year = null) {
         }
     }
 
+    // Check existing record for limits
+    const checkQuery = `SELECT * FROM birthdays WHERE user_id = $1`;
+    const checkResult = await db.query(checkQuery, [userId]);
+    const existing = checkResult.rows[0];
+
+    if (existing) {
+        const now = new Date();
+        const lastChanged = existing.last_changed_at ? new Date(existing.last_changed_at) : null;
+        const changesCount = existing.changes_count || 0;
+
+        // Limit: Max 3 times total
+        if (changesCount >= 3) {
+            throw new Error('Ви вичерпали ліміт зміни дня народження (максимум 3 рази).');
+        }
+
+        // Limit: Max 1 time per month
+        if (lastChanged) {
+            const oneMonthAgo = new Date();
+            oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+            if (lastChanged > oneMonthAgo) {
+                throw new Error('Змінювати день народження можна лише раз на місяць.');
+            }
+        }
+    }
+
+    // Insert or Update
     const query = `
-        INSERT INTO birthdays (user_id, day, month, year)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO birthdays (user_id, day, month, year, last_changed_at, changes_count)
+        VALUES ($1, $2, $3, $4, NOW(), 1)
         ON CONFLICT (user_id)
-        DO UPDATE SET day = EXCLUDED.day, month = EXCLUDED.month, year = EXCLUDED.year;
+        DO UPDATE SET 
+            day = EXCLUDED.day, 
+            month = EXCLUDED.month, 
+            year = EXCLUDED.year,
+            last_changed_at = NOW(),
+            changes_count = birthdays.changes_count + 1;
     `;
     
     await db.query(query, [userId, day, month, year]);
-    return `День народження встановлено на ${day} ${MONTH_NAMES_UA[month - 1]}${year ? ` ${year} року` : ''}.`;
+
+    // Construct response message
+    let message = `День народження встановлено на ${day} ${MONTH_NAMES_UA[month - 1]}${year ? ` ${year} року` : ''}.`;
+    
+    // Add warning about limits
+    const newCount = existing ? (existing.changes_count || 0) + 1 : 1;
+    const remaining = 3 - newCount;
+    message += `\n⚠️ Увага: Змінено ${newCount}/3 разів. Залишилось спроб: ${remaining}. Наступна зміна можлива через місяць.`;
+
+    return message;
+}
+
+async function removeBirthday(userId) {
+    const query = `DELETE FROM birthdays WHERE user_id = $1 RETURNING *`;
+    const result = await db.query(query, [userId]);
+    
+    if (result.rowCount === 0) {
+        throw new Error('День народження не встановлено.');
+    }
+    
+    return 'Ваш день народження успішно видалено.';
 }
 
 async function getUpcomingBirthdays(limit = 10) {
@@ -107,6 +158,7 @@ async function formatBirthdayList(birthdays, client) {
 
 module.exports = {
     setBirthday,
+    removeBirthday,
     getUpcomingBirthdays,
     getBirthdaysForDate,
     calculateAge,

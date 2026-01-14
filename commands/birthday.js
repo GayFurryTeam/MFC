@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { setBirthday, getUpcomingBirthdays, formatBirthdayList, MONTH_NAMES_UA } = require('../services/birthdayService');
+const { setBirthday, removeBirthday, getUpcomingBirthdays, formatBirthdayList, MONTH_NAMES_UA } = require('../services/birthdayService');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -29,6 +29,10 @@ module.exports = {
                         .setMaxValue(new Date().getFullYear() - 13)))
         .addSubcommand(subcommand =>
             subcommand
+                .setName('remove')
+                .setDescription('Видалити свій день народження'))
+        .addSubcommand(subcommand =>
+            subcommand
                 .setName('list')
                 .setDescription('Список найближчих днів народження')),
     
@@ -46,7 +50,11 @@ module.exports = {
                 const year = interaction.options.getInteger('year');
 
                 const response = await setBirthday(interaction.user.id, day, month, year);
-                await interaction.editReply(response);
+                await interaction.editReply({ content: response, flags: MessageFlags.Ephemeral });
+
+            } else if (subcommand === 'remove') {
+                const response = await removeBirthday(interaction.user.id);
+                await interaction.editReply({ content: response, flags: MessageFlags.Ephemeral });
 
             } else if (subcommand === 'list') {
                 const birthdays = await getUpcomingBirthdays();
@@ -62,7 +70,8 @@ module.exports = {
             }
         } catch (error) {
             console.error(error);
-            await interaction.editReply('Сталася помилка при обробці запиту.');
+            // Show specific error message to user if it's one of our validation errors
+            await interaction.editReply({ content: error.message || 'Сталася помилка при обробці запиту.', flags: MessageFlags.Ephemeral });
         }
     },
 };
