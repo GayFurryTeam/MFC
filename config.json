@@ -48,7 +48,8 @@
         "associationChannelId": "1438093538075349112",
         "commandLogs": "1440728304922525728",
         "markovChannel": "1312602966058074122",
-        "commandsAllowed": "1312602926329368626"
+        "commandsAllowed": "1312602926329368626",
+        "birthday": "1312602966058074122"
     },
     "rateLimit": {
         "enabled": true,

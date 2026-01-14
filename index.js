@@ -105,4 +105,69 @@ async function gracefulShutdown(signal) {
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
+// Birthday Scheduler
+const { getBirthdaysForDate, calculateAge } = require('./services/birthdayService');
+const config = require('./config.json');
+
+// Check every hour
+setInterval(async () => {
+    const now = new Date();
+    // Check if it's 10:00 AM (server time, assumed local or adjusted as needed)
+    // Note: this simple check might fire multiple times in the 10th hour if we don't track state,
+    // but setInterval ensures it runs once per interval. If interval is 1 hour, it runs once.
+    // However, to be safe and accurate:
+    if (now.getHours() === 10) {
+        // To prevent double sending if the bot restarts or interval drifts, 
+        // a real implementation would check a DB or file for "last sent date".
+        // For simplicity here, we assume the bot stays up and the interval is roughly 1 hour (less than 1 hour might double send).
+        // Better: check if we haven't sent yet for THIS day. 
+        // But for this MVP without extra state storage, let's just run it.
+        // IMPROVEMENT: Use a robust cron lib or track `lastRunDate`.
+        // Let's rely on exact minute check? No, interval might miss it.
+        // Let's rely on a global variable for "last sent day" in memory.
+    }
+}, 60 * 60 * 1000);
+
+let lastCheckedDate = null;
+
+// Run check every minute to be precise about 10:00:00
+setInterval(async () => {
+    const now = new Date();
+    const todayStr = now.toDateString();
+
+    if (now.getHours() === 10 && now.getMinutes() === 0 && lastCheckedDate !== todayStr) {
+        lastCheckedDate = todayStr;
+        
+        try {
+            console.log('[Birthday] Checking for birthdays...');
+            const day = now.getDate();
+            const month = now.getMonth() + 1;
+            const birthdays = await getBirthdaysForDate(day, month);
+
+            if (birthdays.length > 0) {
+                const channelId = config.channels.birthday || config.channels.commandsAllowed;
+                const channel = await client.channels.fetch(channelId);
+
+                if (channel) {
+                    for (const b of birthdays) {
+                        let message = `🎉 З Днем Народження, <@${b.user_id}>! 🎂`;
+                        if (b.year) {
+                            const age = calculateAge(b.year);
+                            if (age) {
+                                message += ` Тобі виповнюється **${age}**!`;
+                            }
+                        }
+                        message += ` Бажаємо щастя, здоров'я та успіхів у всьому! 🥳`;
+                        await channel.send(message);
+                    }
+                } else {
+                    console.error('[Birthday] Channel not found for notifications.');
+                }
+            }
+        } catch (err) {
+            console.error('[Birthday] Error processing notifications:', err);
+        }
+    }
+}, 60 * 1000); // Check every minute
+
 client.login(process.env.DISCORD_TOKEN);
