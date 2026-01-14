@@ -28,6 +28,16 @@ async function setBirthday(userId, day, month, year = null) {
     const existing = checkResult.rows[0];
 
     if (existing) {
+        // Idempotency check: If trying to set the exact same date
+        if (existing.day === day && existing.month === month && existing.year === year) {
+            if (existing.hidden) {
+                // Restore hidden birthday
+                await db.query(`UPDATE birthdays SET hidden = false WHERE user_id = $1`, [userId]);
+                return 'Ви повернули свій день народження. (Ліміт не використано)';
+            }
+            return 'Ви вказали ту саму дату дня народження. (Ліміт не використано)';
+        }
+
         const now = new Date();
         const lastChanged = existing.last_changed_at ? new Date(existing.last_changed_at) : null;
         const changesCount = existing.changes_count || 0;
@@ -48,16 +58,18 @@ async function setBirthday(userId, day, month, year = null) {
     }
 
     // Insert or Update
+    // Ensure hidden is set to FALSE on update/insert
     const query = `
-        INSERT INTO birthdays (user_id, day, month, year, last_changed_at, changes_count)
-        VALUES ($1, $2, $3, $4, NOW(), 1)
+        INSERT INTO birthdays (user_id, day, month, year, last_changed_at, changes_count, hidden)
+        VALUES ($1, $2, $3, $4, NOW(), 1, FALSE)
         ON CONFLICT (user_id)
         DO UPDATE SET 
             day = EXCLUDED.day, 
             month = EXCLUDED.month, 
             year = EXCLUDED.year,
             last_changed_at = NOW(),
-            changes_count = birthdays.changes_count + 1;
+            changes_count = birthdays.changes_count + 1,
+            hidden = FALSE;
     `;
     
     await db.query(query, [userId, day, month, year]);
@@ -74,14 +86,15 @@ async function setBirthday(userId, day, month, year = null) {
 }
 
 async function removeBirthday(userId) {
-    const query = `DELETE FROM birthdays WHERE user_id = $1 RETURNING *`;
+    // Soft delete: set hidden = true
+    const query = `UPDATE birthdays SET hidden = true WHERE user_id = $1 RETURNING *`;
     const result = await db.query(query, [userId]);
     
     if (result.rowCount === 0) {
         throw new Error('День народження не встановлено.');
     }
     
-    return 'Ваш день народження успішно видалено.';
+    return 'Ваш день народження приховано зі списку.';
 }
 
 async function getUpcomingBirthdays(limit = 10) {
@@ -89,13 +102,10 @@ async function getUpcomingBirthdays(limit = 10) {
     const currentMonth = now.getMonth() + 1;
     const currentDay = now.getDate();
 
-    // Logic to fetch upcoming birthdays, handling year wrap-around is complex in SQL alone effectively without complex sorting.
-    // Simpler approach: Fetch all, sort in JS, or use a smart query.
-    // Let's use a query that ranks birthdays.
-    
     const query = `
         SELECT user_id, day, month, year
         FROM birthdays
+        WHERE hidden = FALSE
         ORDER BY 
             CASE 
                 WHEN month > $1 OR (month = $1 AND day >= $2) THEN 0 
@@ -111,7 +121,7 @@ async function getUpcomingBirthdays(limit = 10) {
 }
 
 async function getBirthdaysForDate(day, month) {
-    const query = `SELECT user_id, year FROM birthdays WHERE day = $1 AND month = $2`;
+    const query = `SELECT user_id, year FROM birthdays WHERE day = $1 AND month = $2 AND hidden = FALSE`;
     const result = await db.query(query, [day, month]);
     return result.rows;
 }
