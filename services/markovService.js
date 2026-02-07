@@ -1,6 +1,7 @@
 /**
  * Markov Chain Service - Markinim-style implementation
  * Uses START/END markers and word transition probabilities
+ * Features: anti-flood, configurable percentage, reply detection
  */
 
 const db = require('../db');
@@ -13,10 +14,21 @@ const END = '__END__';
 const KEEP_LAST = 1500;
 const CACHE_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 
+// Default markov config (can be overridden via getConfig)
+const DEFAULT_CONFIG = {
+    percentage: 30,
+    alwaysReplyToReplies: true,
+    antiFloodRate: 10,
+    antiFloodSeconds: 30
+};
+
 // In-memory Markov chain
 let chain = new Map(); // word -> Map(nextWord -> count)
 let lastCacheTime = 0;
 let initialized = false;
+
+// Anti-flood tracking: channelId -> [timestamp, timestamp, ...]
+const antiFlood = new Map();
 
 /**
  * Initialize the service
@@ -196,9 +208,96 @@ async function train(text) {
 }
 
 /**
- * Generate text using Markov Chain (markinim's generate)
+ * Check if channel is flooding (markinim anti-flood)
+ * @param {string} channelId - Channel ID
+ * @param {object} config - Markov config
+ * @returns {boolean} - True if flooding
  */
-async function generate() {
+function isFlood(channelId, config = {}) {
+    const rate = config.antiFloodRate || DEFAULT_CONFIG.antiFloodRate;
+    const seconds = config.antiFloodSeconds || DEFAULT_CONFIG.antiFloodSeconds;
+    const now = Date.now();
+    const windowMs = seconds * 1000;
+
+    if (!antiFlood.has(channelId)) {
+        antiFlood.set(channelId, [now]);
+        return false;
+    }
+
+    let timestamps = antiFlood.get(channelId);
+    // Filter out old timestamps
+    timestamps = timestamps.filter(t => now - t < windowMs);
+    timestamps.push(now);
+    antiFlood.set(channelId, timestamps);
+
+    return timestamps.length > rate;
+}
+
+/**
+ * Clean up old anti-flood entries (call periodically)
+ */
+function cleanupAntiFlood() {
+    const now = Date.now();
+    const maxAge = 60 * 1000; // 60 seconds
+    for (const [channelId, timestamps] of antiFlood.entries()) {
+        const filtered = timestamps.filter(t => now - t < maxAge);
+        if (filtered.length === 0) {
+            antiFlood.delete(channelId);
+        } else {
+            antiFlood.set(channelId, filtered);
+        }
+    }
+}
+
+// Clean up anti-flood every 30 seconds
+setInterval(cleanupAntiFlood, 30 * 1000);
+
+/**
+ * Determine if bot should respond (markinim-style percentage)
+ * Logic matches markinim: percentage check happens FIRST, then anti-flood
+ * This means only messages that would trigger a response count towards flood limit
+ * @param {object} options - { channelId, isMentioned, isReplyToBot, config }
+ * @returns {boolean}
+ */
+function shouldRespond({ channelId, isMentioned = false, isReplyToBot = false, config = {} }) {
+    let percentage = config.percentage ?? DEFAULT_CONFIG.percentage;
+
+    // Double percentage when replying to bot (markinim behavior)
+    if (isReplyToBot) {
+        percentage *= 2;
+    }
+
+    // Cap at 100%
+    percentage = Math.min(percentage, 100);
+
+    // Check if this message would trigger a response based on percentage
+    const passesPercentage = Math.random() * 100 < percentage;
+
+    // Always reply to bot replies if configured
+    const shouldAlwaysReplyToBot = isReplyToBot &&
+        (config.alwaysReplyToReplies ?? DEFAULT_CONFIG.alwaysReplyToReplies) &&
+        percentage > 0;
+
+    // If not mentioned, not forced reply, and percentage fails - don't respond
+    // (and importantly, don't count towards anti-flood)
+    if (!passesPercentage && !shouldAlwaysReplyToBot && !isMentioned) {
+        return false;
+    }
+
+    // At this point, we WOULD respond - now check anti-flood
+    // This call also increments the flood counter (markinim behavior)
+    if (isFlood(channelId, config)) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Generate text using Markov Chain (markinim's generate)
+ * @param {string} [startWord] - Optional word to start generation with
+ */
+async function generate(startWord = null) {
     if (!initialized) return null;
 
     // Refresh cache if stale (but don't block generation)
@@ -207,12 +306,33 @@ async function generate() {
         lastCacheTime = Date.now(); // Prevent multiple refreshes
     }
 
-    const startTransitions = chain.get(START);
-    if (!startTransitions || startTransitions.size === 0) return null;
-
     const words = [];
     let currentWord = START;
     const maxLength = 50;
+
+    // If startWord provided, try to use it
+    if (startWord) {
+        const lowerStart = startWord.toLowerCase();
+        if (chain.has(lowerStart)) {
+            words.push(lowerStart);
+            currentWord = lowerStart;
+        } else {
+            // Try to find partial match
+            for (const key of chain.keys()) {
+                if (key !== START && key !== END && key.startsWith(lowerStart)) {
+                    words.push(key);
+                    currentWord = key;
+                    break;
+                }
+            }
+        }
+    }
+
+    // If no startWord or not found, check START transitions
+    if (words.length === 0) {
+        const startTransitions = chain.get(START);
+        if (!startTransitions || startTransitions.size === 0) return null;
+    }
 
     for (let i = 0; i < maxLength; i++) {
         const transitions = chain.get(currentWord);
@@ -315,5 +435,8 @@ module.exports = {
     train,
     generate,
     backfill,
-    getStats
+    getStats,
+    shouldRespond,
+    isFlood,
+    DEFAULT_CONFIG
 };

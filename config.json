@@ -22,14 +22,54 @@
         "accentColor": "0xff73fa",
         "thumbnailUrl": "https://cdn.discordapp.com/emojis/1136281571979378758.gif",
         "colors": {
-            "red": { "roleId": "1451305796896821353", "color": "0xff0033", "name": "Червоний", "emoji": "❤️" },
-            "orange": { "roleId": "1451305887489855690", "color": "0xff6a00", "name": "Помаранчевий", "emoji": "🧡" },
-            "yellow": { "roleId": "1451305895068962979", "color": "0xffff00", "name": "Жовтий", "emoji": "💛" },
-            "green": { "roleId": "1451305897958703254", "color": "0x00ff00", "name": "Зелений", "emoji": "💚" },
-            "cyan": { "roleId": "1451306512696737873", "color": "0x00d4ff", "name": "Блакитний", "emoji": "🩵" },
-            "blue": { "roleId": "1451305900911493201", "color": "0x0072ff", "name": "Синій", "emoji": "💙" },
-            "purple": { "roleId": "1451305905047208008", "color": "0xcc00ff", "name": "Фіолетовий", "emoji": "💜" },
-            "pink": { "roleId": "1451306509928759338", "color": "0xff5f9e", "name": "Рожевий", "emoji": "🩷" }
+            "red": {
+                "roleId": "1451305796896821353",
+                "color": "0xff0033",
+                "name": "Червоний",
+                "emoji": "❤️"
+            },
+            "orange": {
+                "roleId": "1451305887489855690",
+                "color": "0xff6a00",
+                "name": "Помаранчевий",
+                "emoji": "🧡"
+            },
+            "yellow": {
+                "roleId": "1451305895068962979",
+                "color": "0xffff00",
+                "name": "Жовтий",
+                "emoji": "💛"
+            },
+            "green": {
+                "roleId": "1451305897958703254",
+                "color": "0x00ff00",
+                "name": "Зелений",
+                "emoji": "💚"
+            },
+            "cyan": {
+                "roleId": "1451306512696737873",
+                "color": "0x00d4ff",
+                "name": "Блакитний",
+                "emoji": "🩵"
+            },
+            "blue": {
+                "roleId": "1451305900911493201",
+                "color": "0x0072ff",
+                "name": "Синій",
+                "emoji": "💙"
+            },
+            "purple": {
+                "roleId": "1451305905047208008",
+                "color": "0xcc00ff",
+                "name": "Фіолетовий",
+                "emoji": "💜"
+            },
+            "pink": {
+                "roleId": "1451306509928759338",
+                "color": "0xff5f9e",
+                "name": "Рожевий",
+                "emoji": "🩷"
+            }
         }
     },
     "ghostPingChannels": [
@@ -60,5 +100,11 @@
         "maxUsers": 1000,
         "maxServers": 500,
         "ttlHours": 168
+    },
+    "markov": {
+        "percentage": 30,
+        "alwaysReplyToReplies": true,
+        "antiFloodRate": 10,
+        "antiFloodSeconds": 30
     }
 }

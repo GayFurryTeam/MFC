@@ -93,20 +93,46 @@ module.exports = [
             await activityService.updateActivity(message.author.id, message.author.username);
             await newYearService.trackActivity(message.member);
 
-            // Feature: Markov Chatbot
+            // Feature: Markov Chatbot (markinim-style)
             const config = getConfig();
             if (config.channels?.markovChannel && message.channel.id === config.channels.markovChannel) {
                 // Train on every message in this channel
                 await markovService.train(message.content);
 
-                // Generate response if mentioned or random chance (e.g., 1%)
+                // Check if mentioned
                 const isMentioned = message.mentions.has(message.client.user);
-                const shouldRespond = isMentioned || Math.random() < 0.01;
+
+                // Check if replying to the bot
+                let isReplyToBot = false;
+                if (message.reference?.messageId) {
+                    try {
+                        const repliedMessage = await message.channel.messages.fetch(message.reference.messageId);
+                        if (repliedMessage.author.id === message.client.user.id) {
+                            isReplyToBot = true;
+                        }
+                    } catch {
+                        // Failed to fetch referenced message, ignore
+                    }
+                }
+
+                // Use markinim-style shouldRespond (percentage-based with anti-flood)
+                const markovConfig = config.markov || {};
+                const shouldRespond = markovService.shouldRespond({
+                    channelId: message.channel.id,
+                    isMentioned,
+                    isReplyToBot,
+                    config: markovConfig
+                });
 
                 if (shouldRespond) {
                     const response = await markovService.generate();
                     if (response) {
-                        await message.channel.send(response);
+                        // Reply to the user's message if they replied to bot or mentioned it
+                        if (isReplyToBot || isMentioned) {
+                            await message.reply(response);
+                        } else {
+                            await message.channel.send(response);
+                        }
                     }
                 }
             }
@@ -294,7 +320,7 @@ module.exports = [
         execute: async (oldMember, newMember) => {
             const config = getConfig();
             if (!config.features?.boosterRoles) return;
-            
+
             const boosterRoleId = boosterRolesService.getBoosterRoleId();
             if (!boosterRoleId) return;
 
@@ -314,7 +340,7 @@ module.exports = [
         name: Events.VoiceStateUpdate,
         execute: async (oldState, newState) => {
             if (newState.member?.user.bot) return;
-            
+
             // User joined a voice channel
             if (!oldState.channelId && newState.channelId) {
                 await activityService.updateActivity(newState.member.id, newState.member.user.username);
