@@ -102,7 +102,7 @@
         "ttlHours": 168
     },
     "markov": {
-        "percentage": 30,
+        "percentage": 1,
         "alwaysReplyToReplies": true,
         "antiFloodRate": 10,
         "antiFloodSeconds": 30
