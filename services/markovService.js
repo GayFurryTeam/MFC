@@ -1,124 +1,176 @@
 /**
- * Simple Markov Chain Service
- * Standard unigram approach - each word maps to possible next words
+ * Markov Chain Service - Markinim-style implementation
+ * Uses START/END markers and word transition probabilities
  */
 
 const db = require('../db');
 
-const MAX_MESSAGES = 1500;
-const MAX_GENERATION_LENGTH = 30;
-const MIN_GENERATION_LENGTH = 5;
+// Special markers
+const START = '__START__';
+const END = '__END__';
 
+// Configuration
+const KEEP_LAST = 1500;
+const CACHE_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+
+// In-memory Markov chain
+let chain = new Map(); // word -> Map(nextWord -> count)
+let lastCacheTime = 0;
 let initialized = false;
-let messageCount = 0;
 
 /**
- * Initialize the service and create necessary tables
+ * Initialize the service
  */
 async function init() {
     try {
-        // Create simple markov table: word -> next_word with frequency
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS markov_chain (
-                id SERIAL PRIMARY KEY,
-                word TEXT NOT NULL,
-                next_word TEXT NOT NULL,
-                frequency INTEGER DEFAULT 1,
-                UNIQUE(word, next_word)
-            )
-        `);
-
-        await db.query(`
-            CREATE INDEX IF NOT EXISTS idx_markov_word ON markov_chain(word)
-        `);
-
         await db.query(`
             CREATE TABLE IF NOT EXISTS markov_messages (
                 id SERIAL PRIMARY KEY,
-                content_hash TEXT UNIQUE,
+                text TEXT NOT NULL,
+                text_hash TEXT UNIQUE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
 
-        const result = await db.query('SELECT COUNT(*) FROM markov_messages');
-        messageCount = parseInt(result.rows[0].count, 10);
+        await db.query(`
+            CREATE INDEX IF NOT EXISTS idx_markov_created 
+            ON markov_messages(created_at DESC)
+        `);
+
+        await refillChain();
 
         initialized = true;
-        console.log(`[Markov] Initialized with ${messageCount} messages`);
+        console.log(`[Markov] Initialized with ${chain.size} unique words`);
     } catch (error) {
         console.error('[Markov] Failed to initialize:', error);
     }
 }
 
-async function isEmpty() {
-    try {
-        const result = await db.query('SELECT COUNT(*) FROM markov_chain');
-        return parseInt(result.rows[0].count, 10) === 0;
-    } catch (error) {
-        return true;
-    }
-}
-
 /**
- * Normalize and tokenize text
+ * Simple hash for deduplication
  */
-function tokenize(text) {
-    return text
-        .toLowerCase()
-        .replace(/https?:\/\/\S+/gi, '')
-        .replace(/<@!?\d+>/g, '')
-        .replace(/<#\d+>/g, '')
-        .replace(/<@&\d+>/g, '')
-        .replace(/<a?:\w+:\d+>/g, '')
-        .replace(/[^\p{L}\p{N}\s]/gu, ' ')  // Keep only letters, numbers, spaces
-        .split(/\s+/)
-        .filter(w => w.length > 0);
-}
-
-function hashMessage(text) {
+function hashText(text) {
     let hash = 0;
-    for (let i = 0; i < text.length; i++) {
-        hash = ((hash << 5) - hash) + text.charCodeAt(i);
+    const str = text.toLowerCase().trim();
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
         hash = hash & hash;
     }
     return hash.toString(16);
 }
 
 /**
- * Train on new text - simple word to next word mapping
+ * Load messages from DB into chain
+ */
+async function refillChain() {
+    try {
+        const result = await db.query(`
+            SELECT text FROM markov_messages 
+            ORDER BY created_at DESC 
+            LIMIT $1
+        `, [KEEP_LAST]);
+
+        chain = new Map(); // Create new map instead of clearing
+
+        for (const row of result.rows) {
+            addSample(row.text);
+        }
+
+        lastCacheTime = Date.now();
+        console.log(`[Markov] Loaded ${result.rows.length} messages, ${chain.size} unique words`);
+    } catch (error) {
+        console.error('[Markov] refillChain error:', error);
+    }
+}
+
+/**
+ * Check if database is empty
+ */
+async function isEmpty() {
+    try {
+        const result = await db.query('SELECT COUNT(*) FROM markov_messages');
+        return parseInt(result.rows[0].count, 10) === 0;
+    } catch {
+        return true;
+    }
+}
+
+/**
+ * Tokenize text into words
+ */
+function tokenize(text) {
+    return text
+        .toLowerCase()
+        .replace(/https?:\/\/\S+/gi, '')      // URLs
+        .replace(/<@!?\d+>/g, '')              // Discord user mentions
+        .replace(/<#\d+>/g, '')                // Channel mentions
+        .replace(/<@&\d+>/g, '')               // Role mentions
+        .replace(/<a?:\w+:\d+>/g, '')          // Custom emojis
+        .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')   // Keep letters, numbers, apostrophes, hyphens
+        .split(/\s+/)
+        .filter(w => w.length > 0 && w.length < 50);
+}
+
+/**
+ * Add sample to in-memory chain (markinim's addSample)
+ */
+function addSample(text) {
+    const words = tokenize(text);
+    if (words.length === 0) return;
+
+    // Build: START -> word1 -> word2 -> ... -> wordN -> END
+    const tokens = [START, ...words, END];
+
+    for (let i = 0; i < tokens.length - 1; i++) {
+        const word = tokens[i];
+        const nextWord = tokens[i + 1];
+
+        if (!chain.has(word)) {
+            chain.set(word, new Map());
+        }
+        const transitions = chain.get(word);
+        transitions.set(nextWord, (transitions.get(nextWord) || 0) + 1);
+    }
+}
+
+/**
+ * Train on new message
  */
 async function train(text) {
     if (!initialized) return;
 
-    const words = tokenize(text);
-    if (words.length < 3) return;
+    const trimmed = text?.trim();
+    if (!trimmed || trimmed.length < 2) return;
 
-    const contentHash = hashMessage(text.toLowerCase());
+    const textHash = hashText(trimmed);
 
     try {
-        const existing = await db.query(
-            'SELECT id FROM markov_messages WHERE content_hash = $1',
-            [contentHash]
-        );
-        if (existing.rows.length > 0) return;
+        // Insert with deduplication
+        const result = await db.query(`
+            INSERT INTO markov_messages (text, text_hash) 
+            VALUES ($1, $2)
+            ON CONFLICT (text_hash) DO NOTHING
+            RETURNING id
+        `, [trimmed, textHash]);
 
-        await db.query(
-            'INSERT INTO markov_messages (content_hash) VALUES ($1) ON CONFLICT DO NOTHING',
-            [contentHash]
-        );
-        messageCount++;
+        // Only add to chain if it was actually inserted (not a duplicate)
+        if (result.rows.length > 0) {
+            addSample(trimmed);
+        }
 
-        // Simple: each word -> next word
-        for (let i = 0; i < words.length - 1; i++) {
-            const word = words[i];
-            const nextWord = words[i + 1];
+        // Prune old messages periodically
+        const countResult = await db.query('SELECT COUNT(*) FROM markov_messages');
+        const count = parseInt(countResult.rows[0].count, 10);
 
+        if (count > KEEP_LAST + 100) { // Prune in batches of 100
             await db.query(`
-                INSERT INTO markov_chain (word, next_word, frequency)
-                VALUES ($1, $2, 1)
-                ON CONFLICT (word, next_word)
-                DO UPDATE SET frequency = markov_chain.frequency + 1
-            `, [word, nextWord]);
+                DELETE FROM markov_messages
+                WHERE id IN (
+                    SELECT id FROM markov_messages
+                    ORDER BY created_at ASC
+                    LIMIT $1
+                )
+            `, [count - KEEP_LAST]);
         }
 
     } catch (error) {
@@ -127,71 +179,68 @@ async function train(text) {
 }
 
 /**
- * Generate text using simple random walk
+ * Generate text using Markov Chain (markinim's generate)
  */
 async function generate() {
     if (!initialized) return null;
 
-    try {
-        // Start with a random word from the database
-        const startResult = await db.query(`
-            SELECT word FROM markov_chain 
-            ORDER BY RANDOM() 
-            LIMIT 1
-        `);
+    // Refresh cache if stale (but don't block generation)
+    if (Date.now() - lastCacheTime > CACHE_TIMEOUT) {
+        refillChain().catch(e => console.error('[Markov] Background refresh error:', e));
+        lastCacheTime = Date.now(); // Prevent multiple refreshes
+    }
 
-        if (startResult.rows.length === 0) return null;
+    const startTransitions = chain.get(START);
+    if (!startTransitions || startTransitions.size === 0) return null;
 
-        const words = [startResult.rows[0].word];
-        let currentWord = words[0];
+    const words = [];
+    let currentWord = START;
+    const maxLength = 50;
 
-        for (let i = 0; i < MAX_GENERATION_LENGTH; i++) {
-            // Get possible next words weighted by frequency
-            const result = await db.query(`
-                SELECT next_word, frequency 
-                FROM markov_chain 
-                WHERE word = $1
-            `, [currentWord]);
+    for (let i = 0; i < maxLength; i++) {
+        const transitions = chain.get(currentWord);
+        if (!transitions || transitions.size === 0) break;
 
-            if (result.rows.length === 0) break;
+        // Weighted random selection
+        const total = Array.from(transitions.values()).reduce((a, b) => a + b, 0);
+        let rand = Math.random() * total;
 
-            // Weighted random selection
-            const totalFreq = result.rows.reduce((sum, r) => sum + r.frequency, 0);
-            let rand = Math.random() * totalFreq;
-
-            let nextWord = result.rows[0].next_word;
-            for (const row of result.rows) {
-                rand -= row.frequency;
-                if (rand <= 0) {
-                    nextWord = row.next_word;
-                    break;
-                }
+        let nextWord = null;
+        for (const [word, count] of transitions) {
+            rand -= count;
+            if (rand <= 0) {
+                nextWord = word;
+                break;
             }
-
-            words.push(nextWord);
-            currentWord = nextWord;
         }
 
-        if (words.length < MIN_GENERATION_LENGTH) return null;
+        if (!nextWord || nextWord === END) break;
 
-        let text = words.join(' ');
-        text = text.charAt(0).toUpperCase() + text.slice(1);
-
-        return text;
-    } catch (error) {
-        console.error('[Markov] Generation error:', error);
-        return null;
+        words.push(nextWord);
+        currentWord = nextWord;
     }
+
+    if (words.length === 0) return null;
+
+    // Capitalize first letter
+    let result = words.join(' ');
+    result = result.charAt(0).toUpperCase() + result.slice(1);
+
+    return result;
 }
 
+/**
+ * Backfill from channel history
+ */
 async function backfill(channel) {
     try {
         console.log(`[Markov] Starting backfill from ${channel.name}`);
 
         let lastId = null;
         let count = 0;
+        let added = 0;
 
-        while (count < MAX_MESSAGES) {
+        while (count < KEEP_LAST) {
             const opts = { limit: 100 };
             if (lastId) opts.before = lastId;
 
@@ -200,31 +249,46 @@ async function backfill(channel) {
 
             for (const [, msg] of messages) {
                 if (msg.author.bot || !msg.content) continue;
-                await train(msg.content);
                 count++;
-                if (count >= MAX_MESSAGES) break;
+
+                const hash = hashText(msg.content);
+                const result = await db.query(`
+                    INSERT INTO markov_messages (text, text_hash) 
+                    VALUES ($1, $2)
+                    ON CONFLICT (text_hash) DO NOTHING
+                    RETURNING id
+                `, [msg.content, hash]);
+
+                if (result.rows.length > 0) {
+                    addSample(msg.content);
+                    added++;
+                }
+
+                if (count >= KEEP_LAST) break;
             }
 
             lastId = messages.last()?.id;
-            await new Promise(r => setTimeout(r, 100));
+            await new Promise(r => setTimeout(r, 50));
         }
 
-        console.log(`[Markov] Backfill complete: ${count} messages`);
+        console.log(`[Markov] Backfill: ${count} checked, ${added} added`);
     } catch (error) {
         console.error('[Markov] Backfill error:', error);
     }
 }
 
+/**
+ * Get statistics
+ */
 async function getStats() {
     try {
-        const msgs = await db.query('SELECT COUNT(*) FROM markov_messages');
-        const chains = await db.query('SELECT COUNT(*) FROM markov_chain');
+        const result = await db.query('SELECT COUNT(*) FROM markov_messages');
         return {
-            messages: parseInt(msgs.rows[0].count, 10),
-            chains: parseInt(chains.rows[0].count, 10)
+            messages: parseInt(result.rows[0].count, 10),
+            uniqueWords: chain.size
         };
     } catch {
-        return { messages: 0, chains: 0 };
+        return { messages: 0, uniqueWords: 0 };
     }
 }
 
