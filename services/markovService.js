@@ -23,6 +23,23 @@ let initialized = false;
  */
 async function init() {
     try {
+        // Drop old incompatible table and recreate
+        // This is a one-time migration
+        try {
+            const check = await db.query(`
+                SELECT column_name FROM information_schema.columns 
+                WHERE table_name = 'markov_messages' AND column_name = 'text'
+            `);
+            if (check.rows.length === 0) {
+                console.log('[Markov] Migrating: dropping old table...');
+                await db.query('DROP TABLE IF EXISTS markov_messages');
+                await db.query('DROP TABLE IF EXISTS markov_data');
+                await db.query('DROP TABLE IF EXISTS markov_chain');
+            }
+        } catch (e) {
+            // Table doesn't exist, that's fine
+        }
+
         await db.query(`
             CREATE TABLE IF NOT EXISTS markov_messages (
                 id SERIAL PRIMARY KEY,
