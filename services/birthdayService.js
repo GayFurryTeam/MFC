@@ -71,12 +71,12 @@ async function setBirthday(userId, day, month, year = null) {
             changes_count = birthdays.changes_count + 1,
             hidden = FALSE;
     `;
-    
+
     await db.query(query, [userId, day, month, year]);
 
     // Construct response message
     let message = `День народження встановлено на ${day} ${MONTH_NAMES_UA[month - 1]}${year ? ` ${year} року` : ''}.`;
-    
+
     // Add warning about limits
     const newCount = existing ? (existing.changes_count || 0) + 1 : 1;
     const remaining = 3 - newCount;
@@ -89,15 +89,15 @@ async function removeBirthday(userId) {
     // Soft delete: set hidden = true
     const query = `UPDATE birthdays SET hidden = true WHERE user_id = $1 RETURNING *`;
     const result = await db.query(query, [userId]);
-    
+
     if (result.rowCount === 0) {
         throw new Error('День народження не встановлено.');
     }
-    
+
     return 'Ваш день народження приховано зі списку.';
 }
 
-async function getUpcomingBirthdays(limit = 10) {
+async function getUpcomingBirthdays(limit = 3) {
     const now = new Date();
     const currentMonth = now.getMonth() + 1;
     const currentDay = now.getDate();
@@ -146,18 +146,18 @@ async function formatBirthdayList(birthdays, client) {
 
         let dateStr = `${b.day} ${MONTH_NAMES_UA[b.month - 1]}`;
         let ageStr = '';
-        
+
         if (b.year) {
-             // Calculate age they WILL turn this upcoming birthday, or simply show birth year.
-             // Usually lists show "25 January (1995)" or similar.
-             // Let's just show the year.
-             dateStr += ` ${b.year}`;
-             const currentYear = new Date().getFullYear();
-             // Simple approximate age check for display
-             // If today is past their birthday this year, they are (current - birth).
-             // But upcoming list usually implies "next birthday".
-             // Let's just leave it as date for now or handle complexity if requested.
-             // User just asked for list.
+            // Calculate age they WILL turn this upcoming birthday, or simply show birth year.
+            // Usually lists show "25 January (1995)" or similar.
+            // Let's just show the year.
+            dateStr += ` ${b.year}`;
+            const currentYear = new Date().getFullYear();
+            // Simple approximate age check for display
+            // If today is past their birthday this year, they are (current - birth).
+            // But upcoming list usually implies "next birthday".
+            // Let's just leave it as date for now or handle complexity if requested.
+            // User just asked for list.
         }
 
         return `• **${userTag}** — ${dateStr}`;
