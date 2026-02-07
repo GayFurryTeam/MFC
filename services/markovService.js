@@ -200,13 +200,14 @@ async function train(text) {
         const key1Array = ngrams.map(n => n.key1);
         const key2Array = ngrams.map(n => n.key2);
         const nextWordArray = ngrams.map(n => n.nextWord);
+        const freqArray = ngrams.map(() => 1); // Array of 1s
 
         await db.query(`
             INSERT INTO markov_data (key1, key2, next_word, frequency)
-            SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], ARRAY_FILL(1, ARRAY[$4]))
+            SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::int[])
             ON CONFLICT (key1, key2, next_word)
             DO UPDATE SET frequency = markov_data.frequency + 1
-        `, [key1Array, key2Array, nextWordArray, ngrams.length]);
+        `, [key1Array, key2Array, nextWordArray, freqArray]);
 
     } catch (error) {
         console.error('[Markov] Training error:', error);
