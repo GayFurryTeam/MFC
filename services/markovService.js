@@ -24,11 +24,23 @@ const DEFAULT_CONFIG = {
 
 // In-memory Markov chain
 let chain = new Map(); // word -> Map(nextWord -> count)
+let reverseChain = new Map(); // word -> Map(prevWord -> count) for retrograde
+let wordFreq = new Map(); // word -> total count (for IDF weighting)
+let totalWords = 0;
 let lastCacheTime = 0;
 let initialized = false;
 
 // Anti-flood tracking: channelId -> [timestamp, timestamp, ...]
 const antiFlood = new Map();
+
+// Quality filters - boring/filler words to penalize
+const FILLER_WORDS = new Set([
+    'і', 'а', 'в', 'на', 'з', 'у', 'до', 'та', 'що', 'як', 'це', 'є', 'за', 'не',
+    'and', 'the', 'a', 'to', 'of', 'in', 'is', 'it', 'that', 'for', 'on', 'with'
+]);
+
+// Words that make bad starts
+const BAD_STARTS = new Set(['і', 'а', 'та', 'але', 'and', 'but', 'or', 'the']);
 
 /**
  * Initialize the service
@@ -99,14 +111,18 @@ async function refillChain() {
             LIMIT $1
         `, [KEEP_LAST]);
 
-        chain = new Map(); // Create new map instead of clearing
+        // Clear all chain structures
+        chain = new Map();
+        reverseChain = new Map();
+        wordFreq = new Map();
+        totalWords = 0;
 
         for (const row of result.rows) {
             addSample(row.text);
         }
 
         lastCacheTime = Date.now();
-        console.log(`[Markov] Loaded ${result.rows.length} messages, ${chain.size} unique words`);
+        console.log(`[Markov] Loaded ${result.rows.length} messages, ${chain.size} fwd keys, ${reverseChain.size} rev keys`);
     } catch (error) {
         console.error('[Markov] refillChain error:', error);
     }
@@ -125,40 +141,107 @@ async function isEmpty() {
 }
 
 /**
- * Tokenize text into words
+ * Tokenize text into words - improved version
+ * Preserves sentence boundaries and handles punctuation better
  */
 function tokenize(text) {
-    return text
-        .toLowerCase()
+    // First, clean Discord-specific content
+    let cleaned = text
         .replace(/https?:\/\/\S+/gi, '')      // URLs
         .replace(/<@!?\d+>/g, '')              // Discord user mentions
         .replace(/<#\d+>/g, '')                // Channel mentions
         .replace(/<@&\d+>/g, '')               // Role mentions
         .replace(/<a?:\w+:\d+>/g, '')          // Custom emojis
-        .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')   // Keep letters, numbers, apostrophes, hyphens
-        .split(/\s+/)
-        .filter(w => w.length > 0 && w.length < 50);
+        .trim();
+
+    if (!cleaned) return [];
+
+    // Normalize multiple spaces
+    cleaned = cleaned.replace(/\s+/g, ' ');
+
+    // Split into words, keeping sentence-ending punctuation attached
+    const words = [];
+    const tokens = cleaned.split(/\s+/);
+
+    for (const token of tokens) {
+        if (!token) continue;
+
+        // Clean the token but preserve some punctuation
+        let word = token.toLowerCase();
+
+        // Check if ends with sentence punctuation
+        const endsWithPunct = /[.!?]$/.test(word);
+
+        // Remove non-word chars except apostrophes and hyphens
+        word = word.replace(/[^\p{L}\p{N}'-]/gu, '');
+
+        if (word.length > 0 && word.length < 50) {
+            // Add sentence end marker after punctuation
+            if (endsWithPunct) {
+                words.push(word);
+                words.push('__SENT__'); // Sentence boundary marker
+            } else {
+                words.push(word);
+            }
+        }
+    }
+
+    return words;
 }
 
 /**
- * Add sample to in-memory chain (markinim's addSample)
+ * Create bigram key from two words
+ */
+function bigramKey(w1, w2) {
+    return `${w1}\x00${w2}`;
+}
+
+/**
+ * Add sample to in-memory chain - ADVANCED version
+ * Builds: forward chain (bigrams), reverse chain (for retrograde), word frequencies (for IDF)
  */
 function addSample(text) {
     const words = tokenize(text);
-    if (words.length === 0) return;
+    if (words.length < 2) return;
 
-    // Build: START -> word1 -> word2 -> ... -> wordN -> END
-    const tokens = [START, ...words, END];
+    // Filter out sentence markers for validation
+    const realWords = words.filter(w => w !== '__SENT__');
+    if (realWords.length < 2) return;
 
-    for (let i = 0; i < tokens.length - 1; i++) {
-        const word = tokens[i];
-        const nextWord = tokens[i + 1];
-
-        if (!chain.has(word)) {
-            chain.set(word, new Map());
+    // Track word frequencies for IDF weighting
+    for (const word of realWords) {
+        if (word !== START && word !== END) {
+            wordFreq.set(word, (wordFreq.get(word) || 0) + 1);
+            totalWords++;
         }
-        const transitions = chain.get(word);
-        transitions.set(nextWord, (transitions.get(nextWord) || 0) + 1);
+    }
+
+    // Build forward chain with START markers
+    const tokens = [START, START, ...words, END];
+
+    for (let i = 0; i < tokens.length - 2; i++) {
+        const prev2 = tokens[i];
+        const prev1 = tokens[i + 1];
+        const next = tokens[i + 2];
+
+        // Skip sentence boundaries
+        if (prev1 === '__SENT__' || prev2 === '__SENT__' || next === '__SENT__') continue;
+
+        // Forward unigram: prev1 -> next
+        if (!chain.has(prev1)) chain.set(prev1, new Map());
+        const uniTrans = chain.get(prev1);
+        uniTrans.set(next, (uniTrans.get(next) || 0) + 1);
+
+        // Forward bigram: (prev2, prev1) -> next
+        const bKey = bigramKey(prev2, prev1);
+        if (!chain.has(bKey)) chain.set(bKey, new Map());
+        const biTrans = chain.get(bKey);
+        biTrans.set(next, (biTrans.get(next) || 0) + 1);
+
+        // REVERSE unigram: next <- prev1 (for retrograde)
+        if (!reverseChain.has(next)) reverseChain.set(next, new Map());
+        const revTrans = reverseChain.get(next);
+        revTrans.set(prev1, (revTrans.get(prev1) || 0) + 1);
     }
 }
 
@@ -294,73 +377,247 @@ function shouldRespond({ channelId, isMentioned = false, isReplyToBot = false, c
 }
 
 /**
- * Generate text using Markov Chain (markinim's generate)
- * @param {string} [startWord] - Optional word to start generation with
+ * Calculate IDF-based weight for a word (rarer words = higher weight)
+ * Uses log-based IDF similar to TF-IDF
  */
-async function generate(startWord = null) {
-    if (!initialized) return null;
+function getWordWeight(word, count, temperature) {
+    // Base weight from transition count
+    let weight = Math.pow(count, 1 / temperature);
 
-    // Refresh cache if stale (but don't block generation)
-    if (Date.now() - lastCacheTime > CACHE_TIMEOUT) {
-        refillChain().catch(e => console.error('[Markov] Background refresh error:', e));
-        lastCacheTime = Date.now(); // Prevent multiple refreshes
+    // IDF boost: log-based (standard TF-IDF approach)
+    if (totalWords > 100 && wordFreq.has(word)) {
+        const freq = wordFreq.get(word);
+        // Classic IDF with smoothing: log(N / (1 + df))
+        const idf = Math.log(totalWords / (1 + freq));
+        // Normalize to 0.6-1.5 range (not too aggressive)
+        const idfBoost = Math.max(0.6, Math.min(1.5, 0.5 + idf / 5));
+        weight *= idfBoost;
     }
 
-    const words = [];
-    let currentWord = START;
-    const maxLength = 50;
+    // Penalize filler words
+    if (FILLER_WORDS.has(word)) {
+        weight *= 0.4;
+    }
 
-    // If startWord provided, try to use it
-    if (startWord) {
-        const lowerStart = startWord.toLowerCase();
-        if (chain.has(lowerStart)) {
-            words.push(lowerStart);
-            currentWord = lowerStart;
-        } else {
-            // Try to find partial match
-            for (const key of chain.keys()) {
-                if (key !== START && key !== END && key.startsWith(lowerStart)) {
-                    words.push(key);
-                    currentWord = key;
-                    break;
+    return weight;
+}
+
+/**
+ * Weighted random selection with IDF scoring
+ */
+function weightedSelect(transitions, temperature = 1.0) {
+    const entries = Array.from(transitions.entries()).filter(([w]) => w !== '__SENT__');
+    if (entries.length === 0) return null;
+
+    // Calculate weights with IDF
+    const weighted = entries.map(([word, count]) => ({
+        word,
+        weight: getWordWeight(word, count, temperature)
+    }));
+
+    const total = weighted.reduce((a, b) => a + b.weight, 0);
+    let rand = Math.random() * total;
+
+    for (const { word, weight } of weighted) {
+        rand -= weight;
+        if (rand <= 0) return word;
+    }
+
+    return weighted[weighted.length - 1].word;
+}
+
+/**
+ * Generate ending using retrograde (backwards from END)
+ */
+function generateRetrograde(maxWords = 10) {
+    const words = [];
+    let current = END;
+
+    for (let i = 0; i < maxWords; i++) {
+        const revTrans = reverseChain.get(current);
+        if (!revTrans || revTrans.size === 0) break;
+
+        const prev = weightedSelect(revTrans, 1.2); // Slightly higher temp for variety
+        if (!prev || prev === START) break;
+
+        words.unshift(prev); // Add to front
+        current = prev;
+    }
+
+    return words;
+}
+
+/**
+ * Quality score for generated text (higher = better)
+ */
+function qualityScore(words) {
+    if (words.length < 2) return 0;
+
+    let score = words.length * 2; // Base: longer is better (up to a point)
+
+    // Penalize bad starts
+    if (BAD_STARTS.has(words[0])) score -= 5;
+
+    // Penalize too many fillers
+    const fillerCount = words.filter(w => FILLER_WORDS.has(w)).length;
+    const fillerRatio = fillerCount / words.length;
+    if (fillerRatio > 0.5) score -= 10;
+
+    // Penalize repetition
+    const unique = new Set(words).size;
+    const repetitionRatio = unique / words.length;
+    if (repetitionRatio < 0.7) score -= 8;
+
+    // Bonus for medium length (5-15 words is ideal)
+    if (words.length >= 5 && words.length <= 15) score += 5;
+
+    return score;
+}
+
+/**
+ * Generate text using Markov Chain - ADVANCED version
+ * Features: IDF-weighted selection, retrograde endings, quality filtering
+ * @param {string} [startWord] - Optional word to start generation with
+ * @param {number} [temperature=1.0] - Controls randomness (0.5=focused, 1.0=normal, 2.0=chaotic)
+ */
+async function generate(startWord = null, temperature = 1.0) {
+    if (!initialized) return null;
+
+    // Refresh cache if stale
+    if (Date.now() - lastCacheTime > CACHE_TIMEOUT) {
+        refillChain().catch(e => console.error('[Markov] Background refresh error:', e));
+        lastCacheTime = Date.now();
+    }
+
+    // Try multiple generations and pick best quality
+    const candidates = [];
+    const attempts = 3;
+
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        const words = [];
+        let prev2 = START;
+        let prev1 = START;
+        const maxLength = 50;
+        const minLength = 3;
+
+        // 30% chance: use retrograde for ending, then fill beginning
+        const useRetrograde = Math.random() < 0.3 && reverseChain.size > 0;
+        let retroEnding = [];
+
+        if (useRetrograde && !startWord) {
+            retroEnding = generateRetrograde(8);
+        }
+
+        // Handle startWord
+        if (startWord) {
+            const lowerStart = startWord.toLowerCase();
+            if (chain.has(lowerStart) && !BAD_STARTS.has(lowerStart)) {
+                words.push(lowerStart);
+                prev1 = lowerStart;
+            } else {
+                // Find partial match, avoiding bad starts
+                for (const key of chain.keys()) {
+                    if (key !== START && key !== END && !key.includes('\x00') &&
+                        key.startsWith(lowerStart) && !BAD_STARTS.has(key)) {
+                        words.push(key);
+                        prev1 = key;
+                        break;
+                    }
                 }
             }
         }
-    }
 
-    // If no startWord or not found, check START transitions
-    if (words.length === 0) {
-        const startTransitions = chain.get(START);
-        if (!startTransitions || startTransitions.size === 0) return null;
-    }
+        // Get start transitions
+        if (words.length === 0) {
+            const startKey = bigramKey(START, START);
+            let startTrans = chain.get(startKey) || chain.get(START);
+            if (!startTrans || startTrans.size === 0) continue;
 
-    for (let i = 0; i < maxLength; i++) {
-        const transitions = chain.get(currentWord);
-        if (!transitions || transitions.size === 0) break;
-
-        // Weighted random selection
-        const total = Array.from(transitions.values()).reduce((a, b) => a + b, 0);
-        let rand = Math.random() * total;
-
-        let nextWord = null;
-        for (const [word, count] of transitions) {
-            rand -= count;
-            if (rand <= 0) {
-                nextWord = word;
-                break;
+            // Filter bad starts from initial selection
+            const goodStarts = new Map();
+            for (const [word, count] of startTrans) {
+                if (!BAD_STARTS.has(word) && word !== END) {
+                    goodStarts.set(word, count);
+                }
             }
+            if (goodStarts.size > 0) startTrans = goodStarts;
+
+            const firstWord = weightedSelect(startTrans, temperature);
+            if (!firstWord || firstWord === END) continue;
+            words.push(firstWord);
+            prev1 = firstWord;
         }
 
-        if (!nextWord || nextWord === END) break;
+        // Generate middle
+        const targetLength = useRetrograde ? maxLength - retroEnding.length : maxLength;
 
-        words.push(nextWord);
-        currentWord = nextWord;
+        for (let i = 0; i < targetLength; i++) {
+            // Check if we should connect to retrograde ending
+            if (useRetrograde && retroEnding.length > 0 && words.length >= minLength) {
+                // Try to find connection point
+                if (chain.has(prev1)) {
+                    const trans = chain.get(prev1);
+                    if (trans.has(retroEnding[0])) {
+                        words.push(...retroEnding);
+                        break;
+                    }
+                }
+            }
+
+            // Try bigram, fallback to unigram
+            const bKey = bigramKey(prev2, prev1);
+            let transitions = chain.get(bKey);
+            if (!transitions || transitions.size < 2) {
+                transitions = chain.get(prev1);
+            }
+            if (!transitions || transitions.size === 0) break;
+
+            const nextWord = weightedSelect(transitions, temperature);
+
+            if (!nextWord || nextWord === END) {
+                if (words.length >= minLength) break;
+                // Try unigram fallback
+                transitions = chain.get(prev1);
+                if (transitions) {
+                    for (const [word] of transitions) {
+                        if (word !== END && word !== '__SENT__') {
+                            words.push(word);
+                            prev2 = prev1;
+                            prev1 = word;
+                            break;
+                        }
+                    }
+                }
+                if (words.length >= minLength) break;
+                continue;
+            }
+
+            words.push(nextWord);
+            prev2 = prev1;
+            prev1 = nextWord;
+        }
+
+        // If retrograde wasn't connected, append it anyway if we have few words
+        if (useRetrograde && retroEnding.length > 0 && words.length < minLength) {
+            words.push(...retroEnding);
+        }
+
+        if (words.length >= 2) {
+            candidates.push({
+                words,
+                score: qualityScore(words)
+            });
+        }
     }
 
-    if (words.length === 0) return null;
+    if (candidates.length === 0) return null;
 
-    // Capitalize first letter
-    let result = words.join(' ');
+    // Pick best quality
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0].words;
+
+    // Format output
+    let result = best.join(' ');
     result = result.charAt(0).toUpperCase() + result.slice(1);
 
     return result;
