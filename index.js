@@ -107,7 +107,11 @@ process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
 // Birthday Scheduler
 const { getBirthdaysForDate, calculateAge } = require('./services/birthdayService');
+const { initMarriageTable } = require('./services/marriageService');
 const config = require('./config.json');
+
+// Initialize marriage table
+initMarriageTable();
 
 // Check every hour
 setInterval(async () => {
@@ -137,7 +141,7 @@ setInterval(async () => {
 
     if (now.getHours() === 10 && now.getMinutes() === 0 && lastCheckedDate !== todayStr) {
         lastCheckedDate = todayStr;
-        
+
         try {
             console.log('[Birthday] Checking for birthdays...');
             const day = now.getDate();

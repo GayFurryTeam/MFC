@@ -1,6 +1,7 @@
-const { Events, MessageFlags, ContainerBuilder, EmbedBuilder } = require('discord.js');
+const { Events, MessageFlags, ContainerBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
 const boosterRolesService = require('../services/boosterRolesService');
+const marriageService = require('../services/marriageService');
 const fs = require('fs');
 const path = require('path');
 
@@ -198,6 +199,93 @@ module.exports = {
             if (customId.startsWith('booster_color_')) {
                 const colorKey = customId.replace('booster_color_', '');
                 return boosterRolesService.handleColorButton(interaction, colorKey);
+            }
+
+            // Marriage Accept Button
+            if (customId.startsWith('marriage_accept_')) {
+                const parts = customId.split('_');
+                const proposerId = parts[2];
+                const targetId = parts[3];
+
+                if (interaction.user.id !== targetId) {
+                    return interaction.reply({
+                        content: '❌ Тільки та людина, якій зробили пропозицію, може відповісти!',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+
+                try {
+                    await marriageService.marry(proposerId, targetId);
+
+                    // Disable buttons
+                    const disabledRow = new ActionRowBuilder().addComponents(
+                        new ButtonBuilder()
+                            .setCustomId('marriage_accept_done')
+                            .setLabel('Прийнято!')
+                            .setStyle(ButtonStyle.Success)
+                            .setEmoji('💍')
+                            .setDisabled(true),
+                        new ButtonBuilder()
+                            .setCustomId('marriage_decline_done')
+                            .setLabel('Відхилити')
+                            .setStyle(ButtonStyle.Secondary)
+                            .setEmoji('❌')
+                            .setDisabled(true)
+                    );
+
+                    const embed = new EmbedBuilder()
+                        .setColor(0xFF69B4)
+                        .setTitle('💒 Вітаємо з одруженням!')
+                        .setDescription(`<@${proposerId}> та <@${targetId}> тепер одружені! 🎉💕`)
+                        .setTimestamp();
+
+                    await interaction.update({ embeds: [embed], components: [disabledRow] });
+                } catch (err) {
+                    console.error('[Marriage] Accept error:', err);
+                    await interaction.reply({
+                        content: `❌ ${err.message || 'Помилка при одруженні.'}`,
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+                return;
+            }
+
+            // Marriage Decline Button
+            if (customId.startsWith('marriage_decline_')) {
+                const parts = customId.split('_');
+                const proposerId = parts[2];
+                const targetId = parts[3];
+
+                if (interaction.user.id !== targetId) {
+                    return interaction.reply({
+                        content: '❌ Тільки та людина, якій зробили пропозицію, може відповісти!',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+
+                const disabledRow = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder()
+                        .setCustomId('marriage_accept_done')
+                        .setLabel('Прийняти')
+                        .setStyle(ButtonStyle.Secondary)
+                        .setEmoji('✅')
+                        .setDisabled(true),
+                    new ButtonBuilder()
+                        .setCustomId('marriage_decline_done')
+                        .setLabel('Відхилено')
+                        .setStyle(ButtonStyle.Danger)
+                        .setEmoji('💔')
+                        .setDisabled(true)
+                );
+
+                const embed = new EmbedBuilder()
+                    .setColor(0x95A5A6)
+                    .setTitle('💔 Пропозицію відхилено')
+                    .setDescription(`<@${targetId}> відхилив/відхилила пропозицію від <@${proposerId}>.`)
+                    .setTimestamp();
+
+                await interaction.update({ embeds: [embed], components: [disabledRow] });
+                return;
             }
         }
 
