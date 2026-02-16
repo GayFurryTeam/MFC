@@ -287,6 +287,97 @@ module.exports = {
                 await interaction.update({ embeds: [embed], components: [disabledRow] });
                 return;
             }
+
+            // Divorce Confirm Button
+            if (customId.startsWith('divorce_confirm_')) {
+                const userId = customId.replace('divorce_confirm_', '');
+
+                if (interaction.user.id !== userId) {
+                    return interaction.reply({
+                        content: '❌ Це не ваше підтвердження!',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+
+                try {
+                    const partnerId = await marriageService.divorce(userId);
+
+                    // Update the ephemeral confirmation message
+                    const doneEmbed = new EmbedBuilder()
+                        .setColor(0x95A5A6)
+                        .setTitle('💔 Розлучення підтверджено')
+                        .setDescription('Шлюб було розірвано.')
+                        .setTimestamp();
+
+                    const disabledRow = new ActionRowBuilder().addComponents(
+                        new ButtonBuilder()
+                            .setCustomId('divorce_done_1')
+                            .setLabel('Підтверджено')
+                            .setStyle(ButtonStyle.Danger)
+                            .setDisabled(true),
+                        new ButtonBuilder()
+                            .setCustomId('divorce_done_2')
+                            .setLabel('Скасувати')
+                            .setStyle(ButtonStyle.Secondary)
+                            .setDisabled(true)
+                    );
+
+                    await interaction.update({ embeds: [doneEmbed], components: [disabledRow] });
+
+                    // Send public notification with ping
+                    const publicEmbed = new EmbedBuilder()
+                        .setColor(0x95A5A6)
+                        .setTitle('💔 Розлучення')
+                        .setDescription(`${interaction.user} та <@${partnerId}> більше не одружені.`)
+                        .setTimestamp();
+
+                    await interaction.channel.send({
+                        content: `<@${partnerId}>, ваш шлюб було розірвано 💔`,
+                        embeds: [publicEmbed]
+                    });
+                } catch (err) {
+                    console.error('[Marriage] Divorce confirm error:', err);
+                    await interaction.reply({
+                        content: `❌ ${err.message || 'Помилка при розлученні.'}`,
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+                return;
+            }
+
+            // Divorce Cancel Button
+            if (customId.startsWith('divorce_cancel_')) {
+                const userId = customId.replace('divorce_cancel_', '');
+
+                if (interaction.user.id !== userId) {
+                    return interaction.reply({
+                        content: '❌ Це не ваше підтвердження!',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+
+                const embed = new EmbedBuilder()
+                    .setColor(0x57F287)
+                    .setTitle('✅ Розлучення скасовано')
+                    .setDescription('Ваш шлюб залишається в силі! 💕')
+                    .setTimestamp();
+
+                const disabledRow = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder()
+                        .setCustomId('divorce_done_1')
+                        .setLabel('Підтвердити')
+                        .setStyle(ButtonStyle.Secondary)
+                        .setDisabled(true),
+                    new ButtonBuilder()
+                        .setCustomId('divorce_done_2')
+                        .setLabel('Скасовано')
+                        .setStyle(ButtonStyle.Success)
+                        .setDisabled(true)
+                );
+
+                await interaction.update({ embeds: [embed], components: [disabledRow] });
+                return;
+            }
         }
 
         // Handle Autocomplete

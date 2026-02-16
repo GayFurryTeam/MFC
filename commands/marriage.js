@@ -89,6 +89,7 @@ module.exports = {
                 );
 
                 const reply = await interaction.reply({
+                    content: `${target}, тобі надійшла пропозиція одружитися! 💍`,
                     embeds: [embed],
                     components: [row],
                     fetchReply: true
@@ -126,17 +127,65 @@ module.exports = {
                 }, 5 * 60 * 1000);
 
             } else if (subcommand === 'divorce') {
-                await interaction.deferReply();
+                const marriage = await getMarriage(interaction.user.id);
+                if (!marriage) {
+                    return interaction.reply({
+                        content: '❌ Ви не одружені.',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
 
-                const partnerId = await divorce(interaction.user.id);
+                const partnerId = marriage.user1_id === interaction.user.id
+                    ? marriage.user2_id
+                    : marriage.user1_id;
 
                 const embed = new EmbedBuilder()
-                    .setColor(0x95A5A6)
-                    .setTitle('💔 Розлучення')
-                    .setDescription(`${interaction.user} та <@${partnerId}> більше не одружені.`)
+                    .setColor(0xFF4444)
+                    .setTitle('⚠️ Підтвердження розлучення')
+                    .setDescription(`Ви впевнені, що хочете розлучитися з <@${partnerId}>?\nЦю дію не можна скасувати.`)
                     .setTimestamp();
 
-                await interaction.editReply({ embeds: [embed] });
+                const row = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder()
+                        .setCustomId(`divorce_confirm_${interaction.user.id}`)
+                        .setLabel('Підтвердити')
+                        .setStyle(ButtonStyle.Danger)
+                        .setEmoji('💔'),
+                    new ButtonBuilder()
+                        .setCustomId(`divorce_cancel_${interaction.user.id}`)
+                        .setLabel('Скасувати')
+                        .setStyle(ButtonStyle.Secondary)
+                        .setEmoji('❌')
+                );
+
+                const reply = await interaction.reply({
+                    embeds: [embed],
+                    components: [row],
+                    flags: MessageFlags.Ephemeral,
+                    fetchReply: true
+                });
+
+                // Auto-expire after 1 minute
+                setTimeout(async () => {
+                    try {
+                        const msg = await interaction.channel.messages.fetch(reply.id).catch(() => null);
+                        if (msg && msg.components.length > 0) {
+                            const disabledRow = new ActionRowBuilder().addComponents(
+                                new ButtonBuilder()
+                                    .setCustomId('divorce_confirm_expired')
+                                    .setLabel('Підтвердити')
+                                    .setStyle(ButtonStyle.Danger)
+                                    .setDisabled(true),
+                                new ButtonBuilder()
+                                    .setCustomId('divorce_cancel_expired')
+                                    .setLabel('Скасувати')
+                                    .setStyle(ButtonStyle.Secondary)
+                                    .setDisabled(true)
+                            );
+                            await msg.edit({ components: [disabledRow] }).catch(() => { });
+                        }
+                    } catch (err) { }
+                }, 60 * 1000);
 
             } else if (subcommand === 'status') {
                 const targetUser = interaction.options.getUser('user') || interaction.user;
