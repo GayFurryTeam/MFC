@@ -9,6 +9,7 @@ const UKRAINIAN_WORD_REGEX = /^[а-яА-ЯіїєґІЇЄҐ']+$/;
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);
     } catch (error) {

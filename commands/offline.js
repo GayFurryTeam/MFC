@@ -88,14 +88,14 @@ module.exports = {
         if (chunks.length === 0) {
             const embed = new EmbedBuilder()
                 .setTitle('Учасники офлайн > 30 днів')
-                .setColor(0xFF0000)
+                .setColor("#FF0000")
                 .setDescription('Всі учасники активні!');
             await interaction.editReply({ embeds: [embed] });
         } else {
             // Send first chunk
             const embed = new EmbedBuilder()
                 .setTitle(`Учасники офлайн > 30 днів (${inactiveMembers.length})`)
-                .setColor(0xFF0000)
+                .setColor("#FF0000")
                 .setDescription(chunks[0]);
 
             await interaction.editReply({ embeds: [embed] });
@@ -103,7 +103,7 @@ module.exports = {
             // Send remaining chunks as follow-ups
             for (let i = 1; i < chunks.length; i++) {
                 const followUpEmbed = new EmbedBuilder()
-                    .setColor(0xFF0000)
+                    .setColor("#FF0000")
                     .setDescription(chunks[i]);
                 await interaction.followUp({ embeds: [followUpEmbed], ephemeral: true });
             }

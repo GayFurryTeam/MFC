@@ -104,7 +104,7 @@ module.exports = {
 
         // 1. General Info Container
         const buildGeneralContainer = () => {
-            const container = new ContainerBuilder().setAccentColor(0x0099FF);
+            const container = new ContainerBuilder().setAccentColor("#0099FF");
             addHeader(container, `📊 Інформація про сервер: ${guild.name}`);
             addNavigation(container, 'general');
 
@@ -125,7 +125,7 @@ module.exports = {
         const buildMembersContainer = async () => {
             const stats = await getMemberStats(guild);
 
-            const container = new ContainerBuilder().setAccentColor(0x00AA00);
+            const container = new ContainerBuilder().setAccentColor("#00AA00");
             addHeader(container, `👥 Статистика Учасників`);
             addNavigation(container, 'members');
 
@@ -148,7 +148,7 @@ module.exports = {
             const categories = channels.filter(c => c.type === ChannelType.GuildCategory).size;
             const total = channels.size;
 
-            const container = new ContainerBuilder().setAccentColor(0xE67E22);
+            const container = new ContainerBuilder().setAccentColor("#E67E22");
             addHeader(container, `💬 Статистика Каналів`);
             addNavigation(container, 'channels');
 
@@ -169,7 +169,7 @@ module.exports = {
             const sortedRoles = [...roles.values()].sort((a, b) => b.position - a.position);
             const topRoles = sortedRoles.slice(0, 10).map(r => `${r}`).join('\n') || 'None';
 
-            const container = new ContainerBuilder().setAccentColor(0x9B59B6);
+            const container = new ContainerBuilder().setAccentColor("#9B59B6");
             addHeader(container, `🎭 Статистика Ролей`);
             addNavigation(container, 'roles');
 
@@ -211,7 +211,7 @@ module.exports = {
 
             const currentContent = chunks[page];
 
-            const container = new ContainerBuilder().setAccentColor(0xF1C40F);
+            const container = new ContainerBuilder().setAccentColor("#F1C40F");
             addHeader(container, `😀 Емодзі та Стікери`);
             addNavigation(container, 'emojis');
 
@@ -253,7 +253,7 @@ module.exports = {
         const buildFeaturesContainer = () => {
             const features = guild.features.map(f => `\`${f}\``).join(', ') || 'Немає';
 
-            const container = new ContainerBuilder().setAccentColor(0x95A5A6);
+            const container = new ContainerBuilder().setAccentColor("#95A5A6");
             addHeader(container, `🛡️ Особливості`);
             addNavigation(container, 'features');
 

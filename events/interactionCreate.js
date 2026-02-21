@@ -91,7 +91,7 @@ module.exports = {
                         });
                     }
 
-                    const container = new ContainerBuilder().setAccentColor(0x5865F2);
+                    const container = new ContainerBuilder().setAccentColor("#5865F2");
 
                     // Header with server icon
                     container.addSectionComponents(section =>
@@ -234,7 +234,7 @@ module.exports = {
                     );
 
                     const embed = new EmbedBuilder()
-                        .setColor(0xFF69B4)
+                        .setColor("#FF69B4")
                         .setTitle('💒 Вітаємо з одруженням!')
                         .setDescription(`<@${proposerId}> та <@${targetId}> тепер одружені! 🎉💕`)
                         .setTimestamp();
@@ -279,7 +279,7 @@ module.exports = {
                 );
 
                 const embed = new EmbedBuilder()
-                    .setColor(0x95A5A6)
+                    .setColor("#95A5A6")
                     .setTitle('💔 Пропозицію відхилено')
                     .setDescription(`<@${targetId}> відхилив/відхилила пропозицію від <@${proposerId}>.`)
                     .setTimestamp();
@@ -304,7 +304,7 @@ module.exports = {
 
                     // Update the ephemeral confirmation message
                     const doneEmbed = new EmbedBuilder()
-                        .setColor(0x95A5A6)
+                        .setColor("#95A5A6")
                         .setTitle('💔 Розлучення підтверджено')
                         .setDescription('Шлюб було розірвано.')
                         .setTimestamp();
@@ -326,7 +326,7 @@ module.exports = {
 
                     // Send public notification with ping
                     const publicEmbed = new EmbedBuilder()
-                        .setColor(0x95A5A6)
+                        .setColor("#95A5A6")
                         .setTitle('💔 Розлучення')
                         .setDescription(`${interaction.user} та <@${partnerId}> більше не одружені.`)
                         .setTimestamp();
@@ -357,7 +357,7 @@ module.exports = {
                 }
 
                 const embed = new EmbedBuilder()
-                    .setColor(0x57F287)
+                    .setColor("#57F287")
                     .setTitle('✅ Розлучення скасовано')
                     .setDescription('Ваш шлюб залишається в силі! 💕')
                     .setTimestamp();
@@ -451,7 +451,7 @@ module.exports = {
                     if (logChannel) {
                         const options = interaction.options.data.map(opt => `\`${opt.name}\`: ${opt.value}`).join(', ') || 'немає';
                         const logEmbed = new EmbedBuilder()
-                            .setColor(0x5865F2)
+                            .setColor("#5865F2")
                             .setAuthor({
                                 name: interaction.user.username,
                                 iconURL: interaction.user.displayAvatarURL({ size: 32 })

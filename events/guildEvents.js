@@ -12,6 +12,7 @@ const newYearService = require('../services/newYearService');
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);
     } catch (error) {
@@ -54,7 +55,7 @@ module.exports = [
                 invite.guild,
                 'Invite Created',
                 `Invite created by ${invite.inviter?.tag || 'Unknown'}`,
-                0x00FF00, // Green
+                "#00FF00", // Green
                 [
                     { name: 'Code', value: invite.code, inline: true },
                     { name: 'Channel', value: `<#${invite.channel.id}>`, inline: true },
@@ -74,7 +75,7 @@ module.exports = [
                 invite.guild,
                 'Invite Deleted',
                 `Invite ${invite.code} was deleted.`,
-                0xFF0000, // Red
+                "#FF0000", // Red
                 [
                     { name: 'Code', value: invite.code, inline: true },
                     { name: 'Channel', value: `<#${invite.channel.id}>`, inline: true }
@@ -183,7 +184,7 @@ module.exports = [
                 message.guild,
                 'Повідомлення видалено',
                 `Повідомлення від <@${message.author.id}> було видалено в каналі <#${message.channel.id}>.`,
-                0xFF0000, // Red
+                "#FF0000", // Red
                 [
                     { name: 'Автор', value: `${message.author.tag} (${message.author.id})`, inline: true },
                     { name: 'Модератор', value: executorText, inline: true },
@@ -208,7 +209,7 @@ module.exports = [
                 newMessage.guild,
                 'Повідомлення відредаговано',
                 `Повідомлення від <@${newMessage.author.id}> було змінено в каналі <#${newMessage.channel.id}>.`,
-                0xFFA500, // Orange
+                "#FFA500", // Orange
                 [
                     { name: 'Автор', value: `${newMessage.author.tag} (${newMessage.author.id})`, inline: true },
                     { name: 'Канал', value: `<#${newMessage.channel.id}> (${newMessage.channel.id})`, inline: true },
@@ -227,7 +228,7 @@ module.exports = [
                 role.guild,
                 'Роль створено',
                 `Нова роль **${role.name}** була створена.`,
-                0x00FF00, // Green
+                "#00FF00", // Green
                 [
                     { name: 'Назва', value: role.name, inline: true },
                     { name: 'ID', value: role.id, inline: true },
@@ -246,7 +247,7 @@ module.exports = [
                 role.guild,
                 'Роль видалено',
                 `Роль **${role.name}** була видалена.`,
-                0xFF0000, // Red
+                "#FF0000", // Red
                 [
                     { name: 'Назва', value: role.name, inline: true },
                     { name: 'ID', value: role.id, inline: true }
@@ -278,7 +279,7 @@ module.exports = [
                     newRole.guild,
                     'Роль оновлено',
                     `Роль <@&${newRole.id}> була оновлена.`,
-                    0xFFA500, // Orange
+                    "#FFA500", // Orange
                     changes,
                     { channelId: getConfig().channels.serverLogs }
                 );

@@ -51,7 +51,7 @@ module.exports = {
                         interaction.guild,
                         '🔨 Користувача забанено',
                         `Користувач \`${memberInput}\` був забанений модератором <@${interaction.user.id}>.`,
-                        0xFF0000,
+                        "#FF0000",
                         [
                             { name: 'ID', value: `\`${memberInput}\``, inline: true },
                             { name: 'Модератор', value: `${interaction.user.tag} (<@${interaction.user.id}>)`, inline: true },
@@ -122,7 +122,7 @@ module.exports = {
                 interaction.guild,
                 '🔨 Учасника забанено',
                 `Учасник <@${user.id}> був забанений модератором <@${interaction.user.id}>.`,
-                0xFF0000,
+                "#FF0000",
                 [
                     { name: 'Учасник', value: `${user.tag} (\`${user.id}\`)`, inline: true },
                     { name: 'Модератор', value: `${interaction.user.tag} (<@${interaction.user.id}>)`, inline: true },

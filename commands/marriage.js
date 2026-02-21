@@ -69,7 +69,7 @@ module.exports = {
 
                 // Build proposal embed
                 const embed = new EmbedBuilder()
-                    .setColor(0xFF69B4)
+                    .setColor("#FF69B4")
                     .setTitle('💍 Пропозиція одружитися!')
                     .setDescription(`${interaction.user} пропонує ${target} одружитися!\n\n${target}, ви приймаєте пропозицію?`)
                     .setThumbnail('https://cdn.discordapp.com/emojis/1136281571979378758.gif')
@@ -116,7 +116,7 @@ module.exports = {
                             );
 
                             const expiredEmbed = EmbedBuilder.from(msg.embeds[0])
-                                .setColor(0x95A5A6)
+                                .setColor("#95A5A6")
                                 .setFooter({ text: 'Пропозиція закінчилась' });
 
                             await msg.edit({ embeds: [expiredEmbed], components: [disabledRow] });
@@ -140,7 +140,7 @@ module.exports = {
                     : marriage.user1_id;
 
                 const embed = new EmbedBuilder()
-                    .setColor(0xFF4444)
+                    .setColor("#FF4444")
                     .setTitle('⚠️ Підтвердження розлучення')
                     .setDescription(`Ви впевнені, що хочете розлучитися з <@${partnerId}>?\nЦю дію не можна скасувати.`)
                     .setTimestamp();
@@ -226,7 +226,7 @@ module.exports = {
                 const stats = await getStats();
 
                 const embed = new EmbedBuilder()
-                    .setColor(0xFF69B4)
+                    .setColor("#FF69B4")
                     .setTitle('💕 Статус шлюбу')
                     .addFields(
                         { name: '👤 Партнер', value: `<@${partnerId}>`, inline: true },
@@ -267,7 +267,7 @@ module.exports = {
                 });
 
                 const embed = new EmbedBuilder()
-                    .setColor(0xFF69B4)
+                    .setColor("#FF69B4")
                     .setTitle('💒 Топ шлюбів на сервері')
                     .setDescription(lines.join('\n'))
                     .setFooter({ text: `Всього шлюбів: ${stats.total}` })
