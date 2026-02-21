@@ -623,49 +623,51 @@ async function generate(startWord = null, temperature = 1.0) {
     return result;
 }
 
+async function processMessageBatch(messages, state) {
+    for (const [, msg] of messages) {
+        if (msg.author.bot || !msg.content) continue;
+        state.count++;
+
+        const hash = hashText(msg.content);
+        const result = await db.query(`
+            INSERT INTO markov_messages (text, text_hash) 
+            VALUES ($1, $2)
+            ON CONFLICT (text_hash) DO NOTHING
+            RETURNING id
+        `, [msg.content, hash]);
+
+        if (result.rows.length > 0) {
+            addSample(msg.content);
+            state.added++;
+        }
+
+        if (state.count >= KEEP_LAST) break;
+    }
+}
+
 /**
  * Backfill from channel history
  */
 async function backfill(channel) {
     try {
         console.log(`[Markov] Starting backfill from ${channel.name}`);
-
         let lastId = null;
-        let count = 0;
-        let added = 0;
+        let state = { count: 0, added: 0 };
 
-        while (count < KEEP_LAST) {
+        while (state.count < KEEP_LAST) {
             const opts = { limit: 100 };
             if (lastId) opts.before = lastId;
 
             const messages = await channel.messages.fetch(opts);
             if (messages.size === 0) break;
 
-            for (const [, msg] of messages) {
-                if (msg.author.bot || !msg.content) continue;
-                count++;
-
-                const hash = hashText(msg.content);
-                const result = await db.query(`
-                    INSERT INTO markov_messages (text, text_hash) 
-                    VALUES ($1, $2)
-                    ON CONFLICT (text_hash) DO NOTHING
-                    RETURNING id
-                `, [msg.content, hash]);
-
-                if (result.rows.length > 0) {
-                    addSample(msg.content);
-                    added++;
-                }
-
-                if (count >= KEEP_LAST) break;
-            }
+            await processMessageBatch(messages, state);
 
             lastId = messages.last()?.id;
             await new Promise(r => setTimeout(r, 50));
         }
 
-        console.log(`[Markov] Backfill: ${count} checked, ${added} added`);
+        console.log(`[Markov] Backfill: ${state.count} checked, ${state.added} added`);
     } catch (error) {
         console.error('[Markov] Backfill error:', error);
     }

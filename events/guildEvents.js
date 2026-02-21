@@ -21,6 +21,30 @@ function getConfig() {
     }
 }
 
+async function handleMarkov(message, config) {
+    if (config.channels?.markovChannel && message.channel.id === config.channels.markovChannel) {
+        await markovService.train(message.content);
+        const isMentioned = message.mentions.has(message.client.user);
+
+        let isReplyToBot = false;
+        if (message.reference?.messageId) {
+            try {
+                const repliedMsg = await message.channel.messages.fetch(message.reference.messageId);
+                isReplyToBot = repliedMsg.author.id === message.client.user.id;
+            } catch { }
+        }
+
+        const markovConfig = config.markov || {};
+        if (markovService.shouldRespond({ channelId: message.channel.id, isMentioned, isReplyToBot, config: markovConfig })) {
+            const response = await markovService.generate();
+            if (response) {
+                if (isReplyToBot || isMentioned) await message.reply(response);
+                else await message.channel.send(response);
+            }
+        }
+    }
+}
+
 module.exports = [
     // --- Invites ---
     {
@@ -95,49 +119,8 @@ module.exports = [
             await activityService.updateActivity(message.author.id, message.author.username);
             await newYearService.trackActivity(message.member);
 
-            // Feature: Markov Chatbot (markinim-style)
             const config = getConfig();
-            if (config.channels?.markovChannel && message.channel.id === config.channels.markovChannel) {
-                // Train on every message in this channel
-                await markovService.train(message.content);
-
-                // Check if mentioned
-                const isMentioned = message.mentions.has(message.client.user);
-
-                // Check if replying to the bot
-                let isReplyToBot = false;
-                if (message.reference?.messageId) {
-                    try {
-                        const repliedMessage = await message.channel.messages.fetch(message.reference.messageId);
-                        if (repliedMessage.author.id === message.client.user.id) {
-                            isReplyToBot = true;
-                        }
-                    } catch {
-                        // Failed to fetch referenced message, ignore
-                    }
-                }
-
-                // Use markinim-style shouldRespond (percentage-based with anti-flood)
-                const markovConfig = config.markov || {};
-                const shouldRespond = markovService.shouldRespond({
-                    channelId: message.channel.id,
-                    isMentioned,
-                    isReplyToBot,
-                    config: markovConfig
-                });
-
-                if (shouldRespond) {
-                    const response = await markovService.generate();
-                    if (response) {
-                        // Reply to the user's message if they replied to bot or mentioned it
-                        if (isReplyToBot || isMentioned) {
-                            await message.reply(response);
-                        } else {
-                            await message.channel.send(response);
-                        }
-                    }
-                }
-            }
+            await handleMarkov(message, config);
 
             // Feature: Meme Channel Moderation
             const deletedMeme = await moderateMemeChannel(message);

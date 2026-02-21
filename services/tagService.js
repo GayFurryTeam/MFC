@@ -19,47 +19,41 @@ const targetGuildId = '1265987613303509024';
 async function checkAndAssignRole(member, user) {
     const config = getConfig();
     const roleId = config.roles?.furryRoleId;
-    if (!roleId) return { action: 'error', message: 'furryRoleId not configured in config.json' };
+    if (!roleId) return { action: 'error', message: 'furryRoleId not configured' };
 
     const role = member.guild.roles.cache.get(roleId);
     if (!role) return { action: 'error', message: 'Role not found on server' };
 
-    // Ensure we have the full user with primaryGuild
-    // If the passed user doesn't have it (e.g. from cache), we might need to fetch it.
-    // However, the caller should ideally provide a fetched user or we fetch it here.
     let fullUser = user;
     if (!fullUser.primaryGuild && !fullUser.partial) {
-        // Try to fetch if missing
         try {
             fullUser = await member.client.users.fetch(user.id, { force: true });
         } catch (e) {
-            console.error('Failed to fetch user for tag check:', e);
             return { action: 'error', message: 'Failed to fetch user profile' };
         }
     }
 
-    const identityGuildId = fullUser.primaryGuild?.identityGuildId;
-    const hasTag = identityGuildId === targetGuildId;
+    const hasTag = fullUser.primaryGuild?.identityGuildId === targetGuildId;
+    const hasRole = member.roles.cache.has(roleId);
 
     try {
-        if (hasTag) {
-            if (!member.roles.cache.has(roleId)) {
-                await member.roles.add(role);
-                return { action: 'added', message: `Тег знайдено! Вам видано роль ${role.name}.` };
-            } else {
-                return { action: 'none', message: 'У вас вже є ця роль.' };
-            }
-        } else {
-            if (member.roles.cache.has(roleId)) {
-                await member.roles.remove(role);
-                return { action: 'removed', message: `Тег не знайдено. Роль ${role.name} забрано.` };
-            } else {
-                return { action: 'none', message: 'Тег не знайдено у вашому профілі (Primary Guild).' };
-            }
+        if (hasTag && !hasRole) {
+            await member.roles.add(role);
+            return { action: 'added', message: `Тег знайдено! Вам видано роль ${role.name}.` };
         }
+
+        if (!hasTag && hasRole) {
+            await member.roles.remove(role);
+            return { action: 'removed', message: `Тег не знайдено. Роль ${role.name} забрано.` };
+        }
+
+        return {
+            action: 'none',
+            message: hasTag ? 'У вас вже є ця роль.' : 'Тег не знайдено у вашому профілі.'
+        };
     } catch (error) {
         console.error('Error in checkAndAssignRole:', error);
-        return { action: 'error', message: 'Не вдалося оновити роль. Перевірте права бота.' };
+        return { action: 'error', message: 'Не вдалося оновити роль.' };
     }
 }
 

@@ -10,6 +10,12 @@ function getConfig() {
 }
 
 class Logger {
+    static applyEmbedOptions(embed, fields, options) {
+        if (fields.length > 0) embed.addFields(fields);
+        if (options.thumbnail) embed.setThumbnail(options.thumbnail);
+        if (options.image) embed.setImage(options.image);
+    }
+
     static async log(guild, title, description, color = 0x0099FF, fields = [], options = {}) {
         const config = getConfig();
         const logChannelId = options.channelId || config.channels?.serverLogs;
@@ -24,17 +30,7 @@ class Logger {
             .setColor(color)
             .setTimestamp();
 
-        if (fields.length > 0) {
-            embed.addFields(fields);
-        }
-
-        if (options.thumbnail) {
-            embed.setThumbnail(options.thumbnail);
-        }
-
-        if (options.image) {
-            embed.setImage(options.image);
-        }
+        this.applyEmbedOptions(embed, fields, options);
 
         try {
             await channel.send({ embeds: [embed], files: options.files || [] });

@@ -3,6 +3,17 @@
  * Resolves members by partial username, display name, or ID
  */
 
+async function resolveById(guild, query) {
+    if (!/^\d{17,19}$/.test(query)) return null;
+    return await guild.members.fetch(query).catch(() => null);
+}
+
+async function resolveByMention(guild, query) {
+    const mentionMatch = query.match(/^<@!?(\d{17,19})>$/);
+    if (!mentionMatch) return null;
+    return await guild.members.fetch(mentionMatch[1]).catch(() => null);
+}
+
 /**
  * Resolves members from a partial query
  * @param {import('discord.js').Guild} guild - Discord guild
@@ -12,32 +23,16 @@
  */
 async function resolveMembers(guild, query, limit = 25) {
     if (!query || query.length === 0) {
-        // Return first members from cache
         return [...guild.members.cache.values()].slice(0, limit);
     }
 
     const lowerQuery = query.toLowerCase().trim();
 
-    // Check if it's a user ID
-    if (/^\d{17,19}$/.test(query)) {
-        try {
-            const member = await guild.members.fetch(query).catch(() => null);
-            return member ? [member] : [];
-        } catch {
-            return [];
-        }
-    }
+    const memberById = await resolveById(guild, query);
+    if (memberById) return [memberById];
 
-    // Check if it's a mention
-    const mentionMatch = query.match(/^<@!?(\d{17,19})>$/);
-    if (mentionMatch) {
-        try {
-            const member = await guild.members.fetch(mentionMatch[1]).catch(() => null);
-            return member ? [member] : [];
-        } catch {
-            return [];
-        }
-    }
+    const memberByMention = await resolveByMention(guild, query);
+    if (memberByMention) return [memberByMention];
 
     // Search by username or display name (partial match)
     const results = [];

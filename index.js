@@ -141,44 +141,47 @@ setInterval(async () => {
 
 let lastCheckedDate = null;
 
+async function checkAndSendBirthdays(now, todayStr) {
+    if (now.getHours() !== 10 || now.getMinutes() !== 0 || lastCheckedDate === todayStr) return;
+
+    lastCheckedDate = todayStr;
+
+    try {
+        console.log('[Birthday] Checking for birthdays...');
+        const day = now.getDate();
+        const month = now.getMonth() + 1;
+        const birthdays = await getBirthdaysForDate(day, month);
+
+        if (birthdays.length === 0) return;
+
+        const channelId = config.channels.birthday || config.channels.commandsAllowed;
+        const channel = await client.channels.fetch(channelId);
+
+        if (!channel) {
+            console.error('[Birthday] Channel not found for notifications.');
+            return;
+        }
+
+        for (const b of birthdays) {
+            let message = `🎉 З Днем Народження, <@${b.user_id}>! 🎂`;
+            if (b.year) {
+                const age = calculateAge(b.year);
+                if (age) {
+                    message += ` Тобі виповнюється **${age}**!`;
+                }
+            }
+            message += ` Бажаємо щастя, здоров'я та успіхів у всьому! 🥳`;
+            await channel.send(message);
+        }
+    } catch (err) {
+        console.error('[Birthday] Error processing notifications:', err);
+    }
+}
+
 // Run check every minute to be precise about 10:00:00
 setInterval(async () => {
     const now = new Date();
-    const todayStr = now.toDateString();
-
-    if (now.getHours() === 10 && now.getMinutes() === 0 && lastCheckedDate !== todayStr) {
-        lastCheckedDate = todayStr;
-
-        try {
-            console.log('[Birthday] Checking for birthdays...');
-            const day = now.getDate();
-            const month = now.getMonth() + 1;
-            const birthdays = await getBirthdaysForDate(day, month);
-
-            if (birthdays.length > 0) {
-                const channelId = config.channels.birthday || config.channels.commandsAllowed;
-                const channel = await client.channels.fetch(channelId);
-
-                if (channel) {
-                    for (const b of birthdays) {
-                        let message = `🎉 З Днем Народження, <@${b.user_id}>! 🎂`;
-                        if (b.year) {
-                            const age = calculateAge(b.year);
-                            if (age) {
-                                message += ` Тобі виповнюється **${age}**!`;
-                            }
-                        }
-                        message += ` Бажаємо щастя, здоров'я та успіхів у всьому! 🥳`;
-                        await channel.send(message);
-                    }
-                } else {
-                    console.error('[Birthday] Channel not found for notifications.');
-                }
-            }
-        } catch (err) {
-            console.error('[Birthday] Error processing notifications:', err);
-        }
-    }
+    await checkAndSendBirthdays(now, now.toDateString());
 }, 60 * 1000); // Check every minute
 
 client.login(process.env.DISCORD_TOKEN);

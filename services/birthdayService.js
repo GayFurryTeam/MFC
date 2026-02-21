@@ -5,56 +5,51 @@ const MONTH_NAMES_UA = [
     'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
 ];
 
-async function setBirthday(userId, day, month, year = null) {
+function validateBirthdayInput(day, month, year) {
     if (day < 1 || day > 31) throw new Error('День має бути від 1 до 31.');
     if (month < 1 || month > 12) throw new Error('Місяць має бути від 1 до 12.');
     if (year) {
-        if (year < 1900 || year > new Date().getFullYear()) {
-            throw new Error('Рік має бути в межах від 1900 до поточного.');
-        }
         const currentYear = new Date().getFullYear();
+        if (year < 1900 || year > currentYear) throw new Error('Рік має бути в межах від 1900 до поточного.');
         const age = currentYear - year;
-        if (age < 13) {
-            throw new Error('Ваш вік має бути від 13 років.');
-        }
-        if (age > 100) {
-            throw new Error('Будь ласка, вкажіть справжній вік.');
-        }
+        if (age < 13) throw new Error('Ваш вік має бути від 13 років.');
+        if (age > 100) throw new Error('Будь ласка, вкажіть справжній вік.');
+    }
+}
+
+function checkBirthdayLimits(existing, day, month, year) {
+    if (!existing) return null;
+
+    if (existing.day === day && existing.month === month && existing.year === year) {
+        return existing.hidden ? 'Ви повернули свій день народження. (Ліміт не використано)' : 'Ви вказали ту саму дату дня народження. (Ліміт не використано)';
     }
 
-    // Check existing record for limits
-    const checkQuery = `SELECT * FROM birthdays WHERE user_id = $1`;
-    const checkResult = await db.query(checkQuery, [userId]);
+    if ((existing.changes_count || 0) >= 3) {
+        throw new Error('Ви вичерпали ліміт зміни дня народження (максимум 3 рази).');
+    }
+
+    if (existing.last_changed_at) {
+        const oneMonthAgo = new Date();
+        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+        if (new Date(existing.last_changed_at) > oneMonthAgo) {
+            throw new Error('Змінювати день народження можна лише раз на місяць.');
+        }
+    }
+    return null;
+}
+
+async function setBirthday(userId, day, month, year = null) {
+    validateBirthdayInput(day, month, year);
+
+    const checkResult = await db.query(`SELECT * FROM birthdays WHERE user_id = $1`, [userId]);
     const existing = checkResult.rows[0];
 
-    if (existing) {
-        // Idempotency check: If trying to set the exact same date
-        if (existing.day === day && existing.month === month && existing.year === year) {
-            if (existing.hidden) {
-                // Restore hidden birthday
-                await db.query(`UPDATE birthdays SET hidden = false WHERE user_id = $1`, [userId]);
-                return 'Ви повернули свій день народження. (Ліміт не використано)';
-            }
-            return 'Ви вказали ту саму дату дня народження. (Ліміт не використано)';
+    const limitMsg = checkBirthdayLimits(existing, day, month, year);
+    if (limitMsg) {
+        if (limitMsg.includes('повернули свій день народження')) {
+            await db.query(`UPDATE birthdays SET hidden = false WHERE user_id = $1`, [userId]);
         }
-
-        const now = new Date();
-        const lastChanged = existing.last_changed_at ? new Date(existing.last_changed_at) : null;
-        const changesCount = existing.changes_count || 0;
-
-        // Limit: Max 3 times total
-        if (changesCount >= 3) {
-            throw new Error('Ви вичерпали ліміт зміни дня народження (максимум 3 рази).');
-        }
-
-        // Limit: Max 1 time per month
-        if (lastChanged) {
-            const oneMonthAgo = new Date();
-            oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
-            if (lastChanged > oneMonthAgo) {
-                throw new Error('Змінювати день народження можна лише раз на місяць.');
-            }
-        }
+        return limitMsg;
     }
 
     // Insert or Update
