@@ -8,7 +8,7 @@ const greetedUsers = new Set();
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
-         
+
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);
     } catch (error) {
@@ -58,7 +58,7 @@ function hasBeenGreeted(userId) {
     return greetedUsers.has(userId);
 }
 
-async function sendGreeting(member, client) {
+async function sendGreeting(member) {
     const { EmbedBuilder } = require('discord.js');
     const config = getConfig();
     const roleId = config.newYear?.roleId;

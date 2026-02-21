@@ -1,0 +1,18 @@
+{
+    "env": {
+        "node": true,
+        "es2022": true
+    },
+    "parserOptions": {
+        "ecmaVersion": "latest"
+    },
+    "plugins": [
+        "security",
+        "import"
+    ],
+    "rules": {
+        "security/detect-non-literal-fs-filename": "off",
+        "security/detect-non-literal-require": "off",
+        "import/no-dynamic-require": "off"
+    }
+}

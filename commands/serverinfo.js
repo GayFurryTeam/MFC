@@ -1,4 +1,3 @@
- 
 const {
     SlashCommandBuilder,
     ActionRowBuilder,
@@ -7,8 +6,6 @@ const {
     ComponentType,
     ChannelType,
     ContainerBuilder,
-    SectionBuilder,
-    TextDisplayBuilder,
     MessageFlags
 } = require('discord.js');
 const fs = require('fs');
@@ -21,16 +18,15 @@ module.exports = {
         .setDescription('Показує детальну статистику сервера по категоріям.'),
     async execute(interaction) {
         const { guild } = interaction;
-        let currentCategory = 'general';
         let emojiPage = 0;
 
         // Helper to get a random quote
         const getRandomQuote = () => {
             try {
                 const quotesPath = path.join(__dirname, '../utils/quotes.txt');
-                 
+
                 if (fs.existsSync(quotesPath)) {
-                     
+
                     const data = fs.readFileSync(quotesPath, 'utf-8');
                     const quotes = data.split('\n').filter(line => line.trim() !== '');
                     if (quotes.length > 0) {

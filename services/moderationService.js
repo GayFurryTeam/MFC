@@ -9,7 +9,7 @@ const UKRAINIAN_WORD_REGEX = /^[а-яА-ЯіїєґІЇЄҐ']+$/;
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
-         
+
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);
     } catch (error) {
@@ -164,8 +164,6 @@ async function moderateAssociationGame(message) {
     }
     return false;
 }
-
-const LINK_REGEX = /(?:https?:\/\/?)?(\S*@)?[\\a-z0-9_\-\.\%]*[a-z0-9_\-%]+(\.|%2e)[a-z(%[a-z0-9\])]{2,}/i;
 
 /**
  * Moderates edited messages for links.

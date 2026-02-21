@@ -140,14 +140,12 @@ async function formatBirthdayList(birthdays, client) {
         }
 
         let dateStr = `${b.day} ${MONTH_NAMES_UA[b.month - 1]}`;
-        let ageStr = '';
 
         if (b.year) {
             // Calculate age they WILL turn this upcoming birthday, or simply show birth year.
             // Usually lists show "25 January (1995)" or similar.
             // Let's just show the year.
             dateStr += ` ${b.year}`;
-            const currentYear = new Date().getFullYear();
             // Simple approximate age check for display
             // If today is past their birthday this year, they are (current - birth).
             // But upcoming list usually implies "next birthday".
