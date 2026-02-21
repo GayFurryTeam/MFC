@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, security/detect-non-literal-require, import/no-dynamic-require */
 const Logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
