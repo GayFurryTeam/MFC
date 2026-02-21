@@ -1,14 +1,30 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const fs = require('fs');
 const path = require('path');
 
 function getConfig() {
-    const configPath = path.join(__dirname, '../config.json');
-     
+    const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
+
     return JSON.parse(fs.readFileSync(configPath, 'utf8'));
 }
 
 const targetGuildId = '1265987613303509024';
+
+async function applyRoleAction(member, role, hasTag, hasRole) {
+    if (hasTag && !hasRole) {
+        await member.roles.add(role);
+        return { action: 'added', message: `Тег знайдено! Вам видано роль ${role.name}.` };
+    }
+
+    if (!hasTag && hasRole) {
+        await member.roles.remove(role);
+        return { action: 'removed', message: `Тег не знайдено. Роль ${role.name} забрано.` };
+    }
+
+    return {
+        action: 'none',
+        message: hasTag ? 'У вас вже є ця роль.' : 'Тег не знайдено у вашому профілі.'
+    };
+}
 
 /**
  * Checks if a user has the required tag and updates their role accordingly.
@@ -37,20 +53,7 @@ async function checkAndAssignRole(member, user) {
     const hasRole = member.roles.cache.has(roleId);
 
     try {
-        if (hasTag && !hasRole) {
-            await member.roles.add(role);
-            return { action: 'added', message: `Тег знайдено! Вам видано роль ${role.name}.` };
-        }
-
-        if (!hasTag && hasRole) {
-            await member.roles.remove(role);
-            return { action: 'removed', message: `Тег не знайдено. Роль ${role.name} забрано.` };
-        }
-
-        return {
-            action: 'none',
-            message: hasTag ? 'У вас вже є ця роль.' : 'Тег не знайдено у вашому профілі.'
-        };
+        return await applyRoleAction(member, role, hasTag, hasRole);
     } catch (error) {
         console.error('Error in checkAndAssignRole:', error);
         return { action: 'error', message: 'Не вдалося оновити роль.' };

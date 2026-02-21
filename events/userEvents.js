@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Events } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
 const activityService = require('../services/activityService');
@@ -6,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 function getConfig() {
-    const configPath = path.join(__dirname, '../config.json');
+    const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
      
     return JSON.parse(fs.readFileSync(configPath, 'utf8'));
 }

@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
  
 const { ContainerBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
 const fs = require('fs');
@@ -10,7 +9,7 @@ const path = require('path');
  */
 function getConfig() {
     try {
-        const configPath = path.join(__dirname, '../config.json');
+        const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
          
         return JSON.parse(fs.readFileSync(configPath, 'utf8'));
     } catch (error) {

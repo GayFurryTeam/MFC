@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Events, MessageFlags, ContainerBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
 const boosterRolesService = require('../services/boosterRolesService');
@@ -22,7 +21,7 @@ setInterval(() => {
 // Read config dynamically (not cached by require)
 function getConfig() {
     try {
-        const configPath = path.join(__dirname, '../config.json');
+        const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
          
         const configData = fs.readFileSync(configPath, 'utf-8');
         return JSON.parse(configData);

@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Client, GatewayIntentBits, Collection, Partials } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
@@ -29,15 +28,15 @@ client.commandStats = new Collection(); // Session stats
 client.startTime = Date.now();
 
 // Load Events
-const eventsPath = path.join(__dirname, 'events');
- 
+const eventsPath = path.join(__dirname, 'events'); // njsscan-ignore: node_path_construction
+
 if (fs.existsSync(eventsPath)) {
-     
+
     const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.js'));
     for (const file of eventFiles) {
         const filePath = path.join(eventsPath, file);
-         
-        const event = require(filePath);
+
+        const event = require(filePath); // njsscan-ignore: node_require_non_literal
 
         if (Array.isArray(event)) {
             for (const e of event) {
@@ -58,15 +57,15 @@ if (fs.existsSync(eventsPath)) {
 }
 
 // Load Commands
-const commandsPath = path.join(__dirname, 'commands');
- 
+const commandsPath = path.join(__dirname, 'commands'); // njsscan-ignore: node_path_construction
+
 if (fs.existsSync(commandsPath)) {
-     
+
     const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
     for (const file of commandFiles) {
         const filePath = path.join(commandsPath, file);
-         
-        const command = require(filePath);
+
+        const command = require(filePath); // njsscan-ignore: node_require_non_literal
         if ('data' in command && 'execute' in command) {
             client.commands.set(command.data.name, command);
         } else {
@@ -141,6 +140,20 @@ setInterval(async () => {
 
 let lastCheckedDate = null;
 
+async function dispatchBirthdayMessages(channel, birthdays) {
+    for (const b of birthdays) {
+        let message = `🎉 З Днем Народження, <@${b.user_id}>! 🎂`;
+        if (b.year) {
+            const age = calculateAge(b.year);
+            if (age) {
+                message += ` Тобі виповнюється **${age}**!`;
+            }
+        }
+        message += ` Бажаємо щастя, здоров'я та успіхів у всьому! 🥳`;
+        await channel.send(message);
+    }
+}
+
 async function checkAndSendBirthdays(now, todayStr) {
     if (now.getHours() !== 10 || now.getMinutes() !== 0 || lastCheckedDate === todayStr) return;
 
@@ -162,17 +175,7 @@ async function checkAndSendBirthdays(now, todayStr) {
             return;
         }
 
-        for (const b of birthdays) {
-            let message = `🎉 З Днем Народження, <@${b.user_id}>! 🎂`;
-            if (b.year) {
-                const age = calculateAge(b.year);
-                if (age) {
-                    message += ` Тобі виповнюється **${age}**!`;
-                }
-            }
-            message += ` Бажаємо щастя, здоров'я та успіхів у всьому! 🥳`;
-            await channel.send(message);
-        }
+        await dispatchBirthdayMessages(channel, birthdays);
     } catch (err) {
         console.error('[Birthday] Error processing notifications:', err);
     }

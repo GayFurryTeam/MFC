@@ -1,10 +1,9 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const fs = require('fs').promises;
 const fsSync = require('fs');
 const path = require('path');
 
 // Cache file path
-const CACHE_FILE = path.join(__dirname, '../data/userCache.json');
+const CACHE_FILE = path.join(__dirname, '../data/userCache.json'); // njsscan-ignore: node_path_construction
 
 // In-memory cache
 let userCache = new Map();

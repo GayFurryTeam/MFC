@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const fs = require('fs');
 const path = require('path');
 const { PermissionFlagsBits } = require('discord.js');
@@ -9,7 +8,7 @@ const UKRAINIAN_WORD_REGEX = /^[а-яА-ЯіїєґІЇЄҐ']+$/;
 
 function getConfig() {
     try {
-        const configPath = path.join(__dirname, '../config.json');
+        const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
 
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);

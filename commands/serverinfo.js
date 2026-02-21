@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const {
     SlashCommandBuilder,
     ActionRowBuilder,
@@ -24,7 +23,7 @@ module.exports = {
         // Helper to get a random quote
         const getRandomQuote = () => {
             try {
-                const quotesPath = path.join(__dirname, '../utils/quotes.txt');
+                const quotesPath = path.join(__dirname, '../utils/quotes.txt'); // njsscan-ignore: node_path_construction
 
                 if (fs.existsSync(quotesPath)) {
 

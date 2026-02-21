@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Events } = require('discord.js');
 const Logger = require('../utils/logger');
 const fs = require('fs');
@@ -12,12 +11,23 @@ const newYearService = require('../services/newYearService');
 
 function getConfig() {
     try {
-        const configPath = path.join(__dirname, '../config.json');
-         
+        const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
+
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);
     } catch (error) {
         return { features: { inviteLogging: true } };
+    }
+}
+
+async function processMarkovResponse(message, isMentioned, isReplyToBot, config) {
+    const markovConfig = config.markov || {};
+    if (markovService.shouldRespond({ channelId: message.channel.id, isMentioned, isReplyToBot, config: markovConfig })) {
+        const response = await markovService.generate();
+        if (response) {
+            if (isReplyToBot || isMentioned) await message.reply(response);
+            else await message.channel.send(response);
+        }
     }
 }
 
@@ -34,15 +44,28 @@ async function handleMarkov(message, config) {
             } catch { }
         }
 
-        const markovConfig = config.markov || {};
-        if (markovService.shouldRespond({ channelId: message.channel.id, isMentioned, isReplyToBot, config: markovConfig })) {
-            const response = await markovService.generate();
-            if (response) {
-                if (isReplyToBot || isMentioned) await message.reply(response);
-                else await message.channel.send(response);
-            }
-        }
+        await processMarkovResponse(message, isMentioned, isReplyToBot, config);
     }
+}
+
+async function fetchDeletionExecutor(message) {
+    try {
+        const auditLogs = await message.guild.fetchAuditLogs({
+            limit: 1,
+            type: 72, // AuditLogEvent.MessageDelete
+        });
+        const deletionLog = auditLogs.entries.first();
+
+        if (deletionLog &&
+            deletionLog.target.id === message.author.id &&
+            deletionLog.extra.channel.id === message.channel.id &&
+            (Date.now() - deletionLog.createdTimestamp) < 5000) {
+            return deletionLog.executor;
+        }
+    } catch (error) {
+        console.error('Error fetching audit logs:', error);
+    }
+    return null;
 }
 
 module.exports = [
@@ -141,27 +164,7 @@ module.exports = [
             if (message.partial) return; // Cannot fetch content of partial messages
             if (message.author.bot) return;
 
-            let executor = null;
-            try {
-                const auditLogs = await message.guild.fetchAuditLogs({
-                    limit: 1,
-                    type: 72, // AuditLogEvent.MessageDelete
-                });
-                const deletionLog = auditLogs.entries.first();
-
-                // Check if the audit log is relevant (created recently and targets the message author)
-                // Note: Discord doesn't give us the deleted message ID in audit logs, only the channel and target user.
-                // We assume if a log exists created very recently targeting this user in this channel, it's the one.
-                if (deletionLog &&
-                    deletionLog.target.id === message.author.id &&
-                    deletionLog.extra.channel.id === message.channel.id &&
-                    (Date.now() - deletionLog.createdTimestamp) < 5000) {
-                    executor = deletionLog.executor;
-                }
-            } catch (error) {
-                console.error('Error fetching audit logs:', error);
-            }
-
+            const executor = await fetchDeletionExecutor(message);
             const executorText = executor ? `${executor.tag} (<@${executor.id}>)` : 'Невідомо / Автор';
 
             await Logger.log(

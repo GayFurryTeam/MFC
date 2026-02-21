@@ -5,25 +5,22 @@ const MONTH_NAMES_UA = [
     'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
 ];
 
+function validateAge(year, currentYear) {
+    if (year < 1900 || year > currentYear) throw new Error('Рік має бути в межах від 1900 до поточного.');
+    const age = currentYear - year;
+    if (age < 13) throw new Error('Ваш вік має бути від 13 років.');
+    if (age > 100) throw new Error('Будь ласка, вкажіть справжній вік.');
+}
+
 function validateBirthdayInput(day, month, year) {
     if (day < 1 || day > 31) throw new Error('День має бути від 1 до 31.');
     if (month < 1 || month > 12) throw new Error('Місяць має бути від 1 до 12.');
     if (year) {
-        const currentYear = new Date().getFullYear();
-        if (year < 1900 || year > currentYear) throw new Error('Рік має бути в межах від 1900 до поточного.');
-        const age = currentYear - year;
-        if (age < 13) throw new Error('Ваш вік має бути від 13 років.');
-        if (age > 100) throw new Error('Будь ласка, вкажіть справжній вік.');
+        validateAge(year, new Date().getFullYear());
     }
 }
 
-function checkBirthdayLimits(existing, day, month, year) {
-    if (!existing) return null;
-
-    if (existing.day === day && existing.month === month && existing.year === year) {
-        return existing.hidden ? 'Ви повернули свій день народження. (Ліміт не використано)' : 'Ви вказали ту саму дату дня народження. (Ліміт не використано)';
-    }
-
+function checkTimeLimits(existing) {
     if ((existing.changes_count || 0) >= 3) {
         throw new Error('Ви вичерпали ліміт зміни дня народження (максимум 3 рази).');
     }
@@ -35,6 +32,16 @@ function checkBirthdayLimits(existing, day, month, year) {
             throw new Error('Змінювати день народження можна лише раз на місяць.');
         }
     }
+}
+
+function checkBirthdayLimits(existing, day, month, year) {
+    if (!existing) return null;
+
+    if (existing.day === day && existing.month === month && existing.year === year) {
+        return existing.hidden ? 'Ви повернули свій день народження. (Ліміт не використано)' : 'Ви вказали ту саму дату дня народження. (Ліміт не використано)';
+    }
+
+    checkTimeLimits(existing);
     return null;
 }
 

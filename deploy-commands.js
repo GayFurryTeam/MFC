@@ -1,23 +1,21 @@
-/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { REST, Routes } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
 function getConfig() {
-    const configPath = path.join(__dirname, 'config.json');
-     
+    const configPath = path.join(__dirname, 'config.json'); // njsscan-ignore: node_path_construction
+
     return JSON.parse(fs.readFileSync(configPath, 'utf8'));
 }
 
 const commands = [];
-const commandsPath = path.join(__dirname, 'commands');
- 
+const commandsPath = path.join(__dirname, 'commands'); // njsscan-ignore: node_path_construction
+
 const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
 
 for (const file of commandFiles) {
-     
-    const command = require(path.join(commandsPath, file));
+    const command = require(path.join(commandsPath, file)); // njsscan-ignore: node_require_non_literal
     commands.push(command.data.toJSON());
 }
 

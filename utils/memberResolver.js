@@ -14,6 +14,16 @@ async function resolveByMention(guild, query) {
     return await guild.members.fetch(mentionMatch[1]).catch(() => null);
 }
 
+function checkMemberMatch(member, lowerQuery) {
+    const username = member.user.username.toLowerCase();
+    const displayName = member.displayName.toLowerCase();
+    const globalName = member.user.globalName?.toLowerCase() || '';
+
+    return username.includes(lowerQuery) ||
+        displayName.includes(lowerQuery) ||
+        globalName.includes(lowerQuery);
+}
+
 /**
  * Resolves members from a partial query
  * @param {import('discord.js').Guild} guild - Discord guild
@@ -47,15 +57,7 @@ async function resolveMembers(guild, query, limit = 25) {
     }
 
     for (const member of guild.members.cache.values()) {
-        const username = member.user.username.toLowerCase();
-        const displayName = member.displayName.toLowerCase();
-        const globalName = member.user.globalName?.toLowerCase() || '';
-
-        if (
-            username.includes(lowerQuery) ||
-            displayName.includes(lowerQuery) ||
-            globalName.includes(lowerQuery)
-        ) {
+        if (checkMemberMatch(member, lowerQuery)) {
             results.push(member);
             if (results.length >= limit) break;
         }
