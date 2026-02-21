@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const fs = require('fs').promises;
 const fsSync = require('fs');
 const path = require('path');

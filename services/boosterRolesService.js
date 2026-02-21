@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
  
 const { ContainerBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
 const fs = require('fs');

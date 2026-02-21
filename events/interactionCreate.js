@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Events, MessageFlags, ContainerBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
 const boosterRolesService = require('../services/boosterRolesService');

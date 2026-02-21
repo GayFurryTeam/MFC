@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Events } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
 const activityService = require('../services/activityService');

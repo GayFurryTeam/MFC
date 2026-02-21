@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { EmbedBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');

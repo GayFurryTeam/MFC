@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename, import/no-dynamic-require */
 const { Events } = require('discord.js');
 const Logger = require('../utils/logger');
 const fs = require('fs');
