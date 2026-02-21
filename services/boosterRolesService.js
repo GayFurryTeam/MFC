@@ -1,4 +1,4 @@
-/* eslint-disable security/detect-non-literal-fs-filename, security/detect-non-literal-require, import/no-dynamic-require */
+ 
 const { ContainerBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +10,7 @@ const path = require('path');
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
-        // eslint-disable-next-line security/detect-non-literal-fs-filename
+         
         return JSON.parse(fs.readFileSync(configPath, 'utf8'));
     } catch (error) {
         console.error('[BoosterRoles] Failed to load config:', error.message);

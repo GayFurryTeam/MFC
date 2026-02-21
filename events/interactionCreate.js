@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, security/detect-non-literal-require, import/no-dynamic-require */
 const { Events, MessageFlags, ContainerBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { fetchUserWithClan, buildFullUserContainer } = require('../utils/userInfoBuilder');
 const boosterRolesService = require('../services/boosterRolesService');
@@ -23,7 +22,7 @@ setInterval(() => {
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
-        // eslint-disable-next-line security/detect-non-literal-fs-filename
+         
         const configData = fs.readFileSync(configPath, 'utf-8');
         return JSON.parse(configData);
     } catch {

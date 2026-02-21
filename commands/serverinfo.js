@@ -1,4 +1,4 @@
-/* eslint-disable security/detect-non-literal-fs-filename, security/detect-non-literal-require, import/no-dynamic-require */
+ 
 const {
     SlashCommandBuilder,
     ActionRowBuilder,
@@ -28,9 +28,9 @@ module.exports = {
         const getRandomQuote = () => {
             try {
                 const quotesPath = path.join(__dirname, '../utils/quotes.txt');
-                // eslint-disable-next-line security/detect-non-literal-fs-filename
+                 
                 if (fs.existsSync(quotesPath)) {
-                    // eslint-disable-next-line security/detect-non-literal-fs-filename
+                     
                     const data = fs.readFileSync(quotesPath, 'utf-8');
                     const quotes = data.split('\n').filter(line => line.trim() !== '');
                     if (quotes.length > 0) {

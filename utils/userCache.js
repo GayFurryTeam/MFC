@@ -1,4 +1,3 @@
-/* eslint-disable security/detect-non-literal-fs-filename, security/detect-non-literal-require, import/no-dynamic-require */
 const fs = require('fs').promises;
 const fsSync = require('fs');
 const path = require('path');
@@ -21,9 +20,9 @@ function getConfig() {
 // Load cache from file on startup (sync for initial load)
 function loadCache() {
     try {
-        // eslint-disable-next-line security/detect-non-literal-fs-filename
+         
         if (fsSync.existsSync(CACHE_FILE)) {
-            // eslint-disable-next-line security/detect-non-literal-fs-filename
+             
             const data = JSON.parse(fsSync.readFileSync(CACHE_FILE, 'utf-8'));
             userCache = new Map(Object.entries(data));
             cleanExpiredEntries();
@@ -40,13 +39,13 @@ async function saveCache() {
     saveTimeout = setTimeout(async () => {
         try {
             const dir = path.dirname(CACHE_FILE);
-            // eslint-disable-next-line security/detect-non-literal-fs-filename
+             
             if (!fsSync.existsSync(dir)) {
-                // eslint-disable-next-line security/detect-non-literal-fs-filename
+                 
                 await fs.mkdir(dir, { recursive: true });
             }
             const data = Object.fromEntries(userCache);
-            // eslint-disable-next-line security/detect-non-literal-fs-filename
+             
             await fs.writeFile(CACHE_FILE, JSON.stringify(data, null, 2));
         } catch (error) {
             console.error('Failed to save user cache:', error);
