@@ -22,6 +22,7 @@ setInterval(() => {
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         const configData = fs.readFileSync(configPath, 'utf-8');
         return JSON.parse(configData);
     } catch {

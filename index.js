@@ -29,10 +29,13 @@ client.startTime = Date.now();
 
 // Load Events
 const eventsPath = path.join(__dirname, 'events');
+// eslint-disable-next-line security/detect-non-literal-fs-filename
 if (fs.existsSync(eventsPath)) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.js'));
     for (const file of eventFiles) {
         const filePath = path.join(eventsPath, file);
+        // eslint-disable-next-line security/detect-non-literal-require
         const event = require(filePath);
 
         if (Array.isArray(event)) {
@@ -55,10 +58,13 @@ if (fs.existsSync(eventsPath)) {
 
 // Load Commands
 const commandsPath = path.join(__dirname, 'commands');
+// eslint-disable-next-line security/detect-non-literal-fs-filename
 if (fs.existsSync(commandsPath)) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
     for (const file of commandFiles) {
         const filePath = path.join(commandsPath, file);
+        // eslint-disable-next-line security/detect-non-literal-require
         const command = require(filePath);
         if ('data' in command && 'execute' in command) {
             client.commands.set(command.data.name, command);

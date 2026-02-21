@@ -8,6 +8,7 @@ const greetedUsers = new Set();
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         const configFile = fs.readFileSync(configPath, 'utf8');
         return JSON.parse(configFile);
     } catch (error) {
@@ -21,11 +22,11 @@ function getConfig() {
 function isNewYearPeriod() {
     const config = getConfig();
     if (!config.features?.newYearGreeting) return false;
-    
+
     const now = new Date();
     const startDate = new Date(config.newYear?.startDate || '2025-12-28T00:00:00+01:00');
     const endDate = new Date(config.newYear?.endDate || '2025-12-29T00:00:00+01:00');
-    
+
     return now >= startDate && now < endDate;
 }
 
@@ -36,10 +37,10 @@ async function trackActivity(member) {
     if (!isNewYearPeriod()) return;
     if (!member || member.user?.bot) return;
     if (greetedUsers.has(member.id)) return; // Already greeted
-    
+
     greetedUsers.add(member.id);
     console.log(`[NewYear] User ${member.user.tag} is active. Sending greeting...`);
-    
+
     await sendGreeting(member);
 }
 
@@ -61,7 +62,7 @@ async function sendGreeting(member, client) {
     const { EmbedBuilder } = require('discord.js');
     const config = getConfig();
     const roleId = config.newYear?.roleId;
-    
+
     if (!roleId) {
         console.error('[NewYear] No role ID configured');
         return false;
@@ -83,9 +84,9 @@ async function sendGreeting(member, client) {
             .setTitle('🎄 Вітаю з Новим 2026 Роком! 🎉')
             .setDescription(`Привіт, **${member.user.username}**!\n\nДякую, що ти був з нами цей 2025 рік! Твоя присутність та активність на нашому сервері робить його кращим і цікавішим.`)
             .addFields(
-                { 
-                    name: '✨ Бажаю тобі у 2026 році:', 
-                    value: '• Успіхів у всіх починаннях\n• Сил та натхнення\n• Здійснення всіх мрій\n• Любові та підтримки близьких\n• Багато класних моментів разом з нами' 
+                {
+                    name: '✨ Бажаю тобі у 2026 році:',
+                    value: '• Успіхів у всіх починаннях\n• Сил та натхнення\n• Здійснення всіх мрій\n• Любові та підтримки близьких\n• Багато класних моментів разом з нами'
                 }
             )
             .setFooter({ text: 'З найкращими побажаннями, команда МФС 🎊' })

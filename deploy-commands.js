@@ -5,14 +5,17 @@ require('dotenv').config();
 
 function getConfig() {
     const configPath = path.join(__dirname, 'config.json');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     return JSON.parse(fs.readFileSync(configPath, 'utf8'));
 }
 
 const commands = [];
 const commandsPath = path.join(__dirname, 'commands');
+// eslint-disable-next-line security/detect-non-literal-fs-filename
 const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
 
 for (const file of commandFiles) {
+    // eslint-disable-next-line security/detect-non-literal-require
     const command = require(path.join(commandsPath, file));
     commands.push(command.data.toJSON());
 }

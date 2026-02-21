@@ -4,6 +4,7 @@ const path = require('path');
 
 function getConfig() {
     const configPath = path.join(__dirname, '../config.json');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     return JSON.parse(fs.readFileSync(configPath, 'utf8'));
 }
 
@@ -90,7 +91,7 @@ async function updateStats(client) {
         console.warn(`[Stats] Guild ${guildId} not found in cache`);
         return;
     }
-    
+
     console.log(`[Stats] Updating stats for guild: ${guild.name}`);
 
     // 1. Status Channel

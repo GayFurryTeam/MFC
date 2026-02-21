@@ -6,6 +6,7 @@ const path = require('path');
 
 function getConfig() {
     const configPath = path.join(__dirname, '../config.json');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     return JSON.parse(fs.readFileSync(configPath, 'utf8'));
 }
 

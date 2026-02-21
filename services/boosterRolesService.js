@@ -9,6 +9,7 @@ const path = require('path');
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json');
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         return JSON.parse(fs.readFileSync(configPath, 'utf8'));
     } catch (error) {
         console.error('[BoosterRoles] Failed to load config:', error.message);
@@ -71,7 +72,7 @@ function getCurrentColorRole(member) {
 function buildColorButtons(colors) {
     const colorEntries = Object.entries(colors);
     const rows = [];
-    
+
     // Split into rows of 4 buttons each
     for (let i = 0; i < colorEntries.length; i += 4) {
         const rowColors = colorEntries.slice(i, i + 4);
@@ -84,7 +85,7 @@ function buildColorButtons(colors) {
         );
         rows.push(buttons);
     }
-    
+
     return rows;
 }
 
@@ -156,7 +157,7 @@ function buildColorSelectionMessage() {
  */
 async function init(client) {
     const config = getConfig();
-    
+
     // Check if feature is enabled
     if (!config.features?.boosterRoles) {
         console.log('[BoosterRoles] Feature disabled in config, skipping initialization.');
@@ -218,7 +219,7 @@ async function init(client) {
 async function handleColorButton(interaction, colorKey) {
     // Defer to prevent race conditions
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    
+
     const member = interaction.member;
 
     // Check if user is a booster
@@ -279,10 +280,10 @@ async function handleColorButton(interaction, colorKey) {
  */
 async function handleBoosterLost(member) {
     const config = getConfig();
-    
+
     // Check if feature is enabled
     if (!config.features?.boosterRoles) return;
-    
+
     const currentRole = getCurrentColorRole(member);
 
     if (currentRole) {
