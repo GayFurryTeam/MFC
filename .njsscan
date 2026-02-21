@@ -1,0 +1,6 @@
+{
+    "ignore-rules": [
+        "node_path_construction",
+        "node_require_non_literal"
+    ]
+}
