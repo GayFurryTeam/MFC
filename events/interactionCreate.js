@@ -470,7 +470,10 @@ module.exports = {
         const config = getConfig();
         const allowedChannel = config.channels?.commandsAllowed;
 
-        if (allowedChannel && interaction.channelId !== allowedChannel) {
+        // Commands with ephemeral/modal responses can be used in any channel
+        const channelBypassCommands = ['offer', 'report', 'tag', 'birthday', 'clan', 'ai', 'offline'];
+
+        if (allowedChannel && interaction.channelId !== allowedChannel && !channelBypassCommands.includes(interaction.commandName)) {
             return interaction.reply({
                 content: `Команди можна використовувати лише в спеціальному каналі (<#${allowedChannel}>)!`,
                 flags: MessageFlags.Ephemeral
