@@ -22,7 +22,7 @@ module.exports = {
                 name: '📊 Загальне',
                 description: 'Основні команди для інформації',
                 emoji: '📊',
-                commands: ['serverinfo', 'stats', 'help']
+                commands: ['serverinfo', 'stats', 'help', 'offer', 'report']
             },
             utility: {
                 name: '🔧 Утиліти',

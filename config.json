@@ -89,7 +89,9 @@
         "commandLogs": "1440728304922525728",
         "markovChannel": "1312602966058074122",
         "commandsAllowed": "1312602926329368626",
-        "birthday": "1312602966058074122"
+        "birthday": "1312602966058074122",
+        "offers": "1440728304922525728",
+        "reports": "1440728304922525728"
     },
     "rateLimit": {
         "enabled": true,

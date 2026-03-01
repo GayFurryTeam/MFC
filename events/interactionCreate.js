@@ -22,7 +22,7 @@ setInterval(() => {
 function getConfig() {
     try {
         const configPath = path.join(__dirname, '../config.json'); // njsscan-ignore: node_path_construction
-         
+
         const configData = fs.readFileSync(configPath, 'utf-8');
         return JSON.parse(configData);
     } catch {
@@ -377,6 +377,77 @@ module.exports = {
                 );
 
                 await interaction.update({ embeds: [embed], components: [disabledRow] });
+                return;
+            }
+        }
+
+        // Handle Modal Submissions
+        if (interaction.isModalSubmit()) {
+            const config = getConfig();
+
+            if (interaction.customId === 'offer_modal') {
+                const topic = interaction.fields.getTextInputValue('offer_topic');
+                const description = interaction.fields.getTextInputValue('offer_description');
+
+                const embed = new EmbedBuilder()
+                    .setColor('#57F287')
+                    .setTitle('📝 Нова пропозиція')
+                    .addFields(
+                        { name: '📌 Тема', value: topic },
+                        { name: '📄 Опис', value: description }
+                    )
+                    .setAuthor({
+                        name: interaction.user.username,
+                        iconURL: interaction.user.displayAvatarURL({ size: 64 })
+                    })
+                    .setFooter({ text: `User ID: ${interaction.user.id}` })
+                    .setTimestamp();
+
+                const channelId = config.channels?.offers || config.channels?.serverLogs;
+                if (channelId) {
+                    const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
+                    if (channel) {
+                        await channel.send({ embeds: [embed] });
+                    }
+                }
+
+                await interaction.reply({
+                    content: '✅ Вашу пропозицію надіслано адміністрації! Дякуємо за зворотний зв\'язок.',
+                    flags: MessageFlags.Ephemeral
+                });
+                return;
+            }
+
+            if (interaction.customId === 'report_modal') {
+                const type = interaction.fields.getTextInputValue('report_type');
+                const description = interaction.fields.getTextInputValue('report_description');
+
+                const embed = new EmbedBuilder()
+                    .setColor('#ED4245')
+                    .setTitle('🚨 Нова скарга')
+                    .addFields(
+                        { name: '📌 Тип скарги', value: type },
+                        { name: '📄 Опис', value: description }
+                    )
+                    .setAuthor({
+                        name: interaction.user.username,
+                        iconURL: interaction.user.displayAvatarURL({ size: 64 })
+                    })
+                    .setFooter({ text: `User ID: ${interaction.user.id}` })
+                    .setTimestamp();
+
+                const channelId = config.channels?.reports || config.channels?.serverLogs;
+                if (channelId) {
+                    const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
+                    if (channel) {
+                        await channel.send({ embeds: [embed] });
+                    }
+                }
+
+                await interaction.reply({
+                    content: '✅ Вашу скаргу надіслано адміністрації! Дякуємо за зворотний зв\'язок.',
+                    flags: MessageFlags.Ephemeral
+                });
                 return;
             }
         }
