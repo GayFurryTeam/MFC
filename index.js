@@ -187,4 +187,9 @@ setInterval(async () => {
     await checkAndSendBirthdays(now, now.toDateString());
 }, 60 * 1000); // Check every minute
 
-client.login(process.env.DISCORD_TOKEN);
+const { deployCommands } = require('./deploy-commands');
+
+(async () => {
+    await deployCommands();
+    client.login(process.env.DISCORD_TOKEN);
+})();
