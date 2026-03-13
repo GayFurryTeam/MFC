@@ -41,6 +41,12 @@ module.exports = {
                 description: 'Розважальні команди',
                 emoji: '🎮',
                 commands: ['clan', 'offline']
+            },
+            music: {
+                name: '🎵 Музика',
+                description: 'Команди для програвання музики',
+                emoji: '🎵',
+                commands: ['play', 'music']
             }
         };
 

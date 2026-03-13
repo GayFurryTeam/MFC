@@ -1,4 +1,6 @@
 const { Client, GatewayIntentBits, Collection, Partials } = require('discord.js');
+const { Player } = require('discord-player');
+const { DefaultExtractors } = require('@discord-player/extractor');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,6 +25,22 @@ const client = new Client({
     partials: [Partials.Message, Partials.Channel, Partials.Reaction]
 });
 
+// Initialize discord-player with stereo audio
+const player = new Player(client, {
+    ytdlOptions: {
+        quality: 'highestaudio',
+        highWaterMark: 1 << 25
+    }
+});
+
+// Load all default extractors (YouTube, SoundCloud, Spotify, Apple Music, Deezer, etc.)
+player.extractors.loadMulti(DefaultExtractors).then(() => {
+    console.log('[Player] All extractors loaded successfully.');
+}).catch(err => {
+    console.error('[Player] Failed to load extractors:', err);
+});
+
+client.player = player;
 client.commands = new Collection();
 client.commandStats = new Collection(); // Session stats
 client.startTime = Date.now();
@@ -38,20 +56,22 @@ if (fs.existsSync(eventsPath)) {
 
         const event = require(filePath); // njsscan-ignore: node_require_non_literal
 
+        const registerEvent = (e) => {
+            if (e.isPlayerEvent) {
+                player.events.on(e.event, (...args) => e.execute(...args));
+            } else if (e.once) {
+                client.once(e.name, (...args) => e.execute(...args));
+            } else {
+                client.on(e.name, (...args) => e.execute(...args));
+            }
+        };
+
         if (Array.isArray(event)) {
             for (const e of event) {
-                if (e.once) {
-                    client.once(e.name, (...args) => e.execute(...args));
-                } else {
-                    client.on(e.name, (...args) => e.execute(...args));
-                }
+                registerEvent(e);
             }
         } else {
-            if (event.once) {
-                client.once(event.name, (...args) => event.execute(...args));
-            } else {
-                client.on(event.name, (...args) => event.execute(...args));
-            }
+            registerEvent(event);
         }
     }
 }
