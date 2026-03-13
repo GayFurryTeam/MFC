@@ -59,16 +59,34 @@ module.exports = {
                 const cmd = client.commands.get(cmdName);
                 if (cmd) {
                     const options = cmd.data.options || [];
-                    const optionsStr = options.map(o => {
-                        const required = o.required ? '' : '?';
-                        return `\`${o.name}${required}\``;
-                    }).join(' ');
+                    const hasSubcommands = options.length > 0 && options[0].type === 1;
 
-                    commandList.push({
-                        name: `/${cmd.data.name}`,
-                        description: cmd.data.description,
-                        options: optionsStr
-                    });
+                    if (hasSubcommands) {
+                        // Show each subcommand as a separate entry
+                        for (const sub of options) {
+                            const subOpts = (sub.options || []).map(o => {
+                                const required = o.required ? '' : '?';
+                                return `\`${o.name}${required}\``;
+                            }).join(' ');
+
+                            commandList.push({
+                                name: `/${cmd.data.name} ${sub.name}`,
+                                description: sub.description,
+                                options: subOpts
+                            });
+                        }
+                    } else {
+                        const optionsStr = options.map(o => {
+                            const required = o.required ? '' : '?';
+                            return `\`${o.name}${required}\``;
+                        }).join(' ');
+
+                        commandList.push({
+                            name: `/${cmd.data.name}`,
+                            description: cmd.data.description,
+                            options: optionsStr
+                        });
+                    }
                 }
             }
 
