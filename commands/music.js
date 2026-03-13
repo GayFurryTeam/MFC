@@ -1,13 +1,44 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { useQueue, QueueRepeatMode } = require('discord-player');
 
+const MUSIC_CATEGORY_ID = '1285329773853413417';
+
 function createProgressBar(current, total, length = 15) {
     if (!total || total === 0) return '▬'.repeat(length);
     const progress = Math.round((current / total) * length);
     return '▓'.repeat(progress) + '░'.repeat(length - progress);
 }
 
+function checkMusicCategory(interaction) {
+    const voiceChannel = interaction.member.voice.channel;
+    if (!voiceChannel) {
+        interaction.reply({
+            embeds: [
+                new EmbedBuilder()
+                    .setColor(0xFF0000)
+                    .setDescription('❌ Ви повинні бути в голосовому каналі!')
+            ],
+            ephemeral: true
+        });
+        return false;
+    }
+    if (voiceChannel.parentId !== MUSIC_CATEGORY_ID) {
+        interaction.reply({
+            embeds: [
+                new EmbedBuilder()
+                    .setColor(0xFF0000)
+                    .setDescription('❌ Музику можна програвати тільки в голосових каналах музичної категорії!')
+            ],
+            ephemeral: true
+        });
+        return false;
+    }
+    return true;
+}
+
 function getQueue(interaction, { allowPaused = false } = {}) {
+    if (!checkMusicCategory(interaction)) return null;
+
     const queue = useQueue(interaction.guildId);
     if (!queue || (!queue.isPlaying() && !(allowPaused && queue.currentTrack))) {
         interaction.reply({

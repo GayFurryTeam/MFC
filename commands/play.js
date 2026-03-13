@@ -1,6 +1,8 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { useMainPlayer } = require('discord-player');
 
+const MUSIC_CATEGORY_ID = '1285329773853413417';
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('play')
@@ -46,6 +48,17 @@ module.exports = {
                     new EmbedBuilder()
                         .setColor(0xFF0000)
                         .setDescription('❌ Ви повинні бути в голосовому каналі!')
+                ],
+                ephemeral: true
+            });
+        }
+
+        if (member.voice.channel.parentId !== MUSIC_CATEGORY_ID) {
+            return interaction.reply({
+                embeds: [
+                    new EmbedBuilder()
+                        .setColor(0xFF0000)
+                        .setDescription('❌ Музику можна програвати тільки в голосових каналах музичної категорії!')
                 ],
                 ephemeral: true
             });
