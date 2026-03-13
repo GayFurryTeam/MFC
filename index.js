@@ -33,11 +33,12 @@ const player = new Player(client, {
     }
 });
 
-// Load all default extractors (YouTube, SoundCloud, Spotify, Apple Music, Deezer, etc.)
-player.extractors.loadDefault().then(() => {
-    console.log('[Player] All extractors loaded successfully.');
+// Register extractors (YouTube, SoundCloud, Spotify, Apple Music, Deezer, etc.)
+player.extractors.register(DefaultExtractor, {}).then(() => {
+    console.log('[Player] DefaultExtractor registered successfully.');
+    console.log('[Player] Loaded extractors:', player.extractors.store.map(e => e.identifier).join(', '));
 }).catch(err => {
-    console.error('[Player] Failed to load extractors:', err);
+    console.error('[Player] Failed to register extractors:', err);
 });
 
 client.player = player;

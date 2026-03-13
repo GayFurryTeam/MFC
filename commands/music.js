@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { useQueue, QueueRepeatMode } = require('discord-player');
 
-const MUSIC_CATEGORY_ID = '1285329773853413417';
+const CUSTOM_CHANNELS_CATEGORY_ID = '1285329773853413417';
 
 function createProgressBar(current, total, length = 15) {
     if (!total || total === 0) return '▬'.repeat(length);
@@ -22,7 +22,7 @@ function checkMusicCategory(interaction) {
         });
         return false;
     }
-    if (voiceChannel.parentId !== MUSIC_CATEGORY_ID) {
+    if (voiceChannel.parentId !== CUSTOM_CHANNELS_CATEGORY_ID) {
         interaction.reply({
             embeds: [
                 new EmbedBuilder()

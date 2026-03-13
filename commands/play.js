@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { useMainPlayer } = require('discord-player');
 
-const MUSIC_CATEGORY_ID = '1285329773853413417';
+const CUSTOM_CHANNELS_CATEGORY_ID = '1285329773853413417';
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -53,7 +53,7 @@ module.exports = {
             });
         }
 
-        if (member.voice.channel.parentId !== MUSIC_CATEGORY_ID) {
+        if (member.voice.channel.parentId !== CUSTOM_CHANNELS_CATEGORY_ID) {
             return interaction.reply({
                 embeds: [
                     new EmbedBuilder()
