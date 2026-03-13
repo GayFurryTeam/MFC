@@ -1,6 +1,14 @@
 const { Client, GatewayIntentBits, Collection, Partials } = require('discord.js');
 const { Player } = require('discord-player');
-const { DefaultExtractor } = require('@discord-player/extractor');
+const {
+    YouTubeExtractor,
+    SpotifyExtractor,
+    SoundCloudExtractor,
+    AppleMusicExtractor,
+    VimeoExtractor,
+    ReverbnationExtractor,
+    AttachmentExtractor
+} = require('@discord-player/extractor');
 const fs = require('fs');
 const path = require('path');
 
@@ -33,13 +41,21 @@ const player = new Player(client, {
     }
 });
 
-// Register extractors (YouTube, SoundCloud, Spotify, Apple Music, Deezer, etc.)
-player.extractors.register(DefaultExtractor, {}).then(() => {
-    console.log('[Player] DefaultExtractor registered successfully.');
-    console.log('[Player] Loaded extractors:', player.extractors.store.map(e => e.identifier).join(', '));
-}).catch(err => {
-    console.error('[Player] Failed to register extractors:', err);
-});
+// Register extractors individually
+(async () => {
+    try {
+        await player.extractors.register(YouTubeExtractor, {});
+        await player.extractors.register(SpotifyExtractor, {});
+        await player.extractors.register(SoundCloudExtractor, {});
+        await player.extractors.register(AppleMusicExtractor, {});
+        await player.extractors.register(VimeoExtractor, {});
+        await player.extractors.register(ReverbnationExtractor, {});
+        await player.extractors.register(AttachmentExtractor, {});
+        console.log('[Player] Extractors registered:', player.extractors.store.map(e => e.identifier).join(', '));
+    } catch (err) {
+        console.error('[Player] Failed to register extractors:', err);
+    }
+})();
 
 client.player = player;
 client.commands = new Collection();
