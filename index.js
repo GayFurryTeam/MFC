@@ -1,6 +1,6 @@
 const { Client, GatewayIntentBits, Collection, Partials } = require('discord.js');
 const { Player } = require('discord-player');
-const { DefaultExtractors } = require('@discord-player/extractor');
+const { DefaultExtractor } = require('@discord-player/extractor');
 const fs = require('fs');
 const path = require('path');
 
@@ -34,7 +34,7 @@ const player = new Player(client, {
 });
 
 // Load all default extractors (YouTube, SoundCloud, Spotify, Apple Music, Deezer, etc.)
-player.extractors.loadMulti(DefaultExtractors).then(() => {
+player.extractors.loadDefault().then(() => {
     console.log('[Player] All extractors loaded successfully.');
 }).catch(err => {
     console.error('[Player] Failed to load extractors:', err);
