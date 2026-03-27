@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage, init: initModeration } = require('../services/moderationService');
 const countingService = require('../services/countingService');
-const markovService = require('../services/markovService');
 const activityService = require('../services/activityService');
 const boosterRolesService = require('../services/boosterRolesService');
 const newYearService = require('../services/newYearService');
@@ -17,34 +16,6 @@ function getConfig() {
         return JSON.parse(configFile);
     } catch (error) {
         return { features: { inviteLogging: true } };
-    }
-}
-
-async function processMarkovResponse(message, isMentioned, isReplyToBot, config) {
-    const markovConfig = config.markov || {};
-    if (markovService.shouldRespond({ channelId: message.channel.id, isMentioned, isReplyToBot, config: markovConfig })) {
-        const response = await markovService.generate();
-        if (response) {
-            if (isReplyToBot || isMentioned) await message.reply(response);
-            else await message.channel.send(response);
-        }
-    }
-}
-
-async function handleMarkov(message, config) {
-    if (config.channels?.markovChannel && message.channel.id === config.channels.markovChannel) {
-        await markovService.train(message.content);
-        const isMentioned = message.mentions.has(message.client.user);
-
-        let isReplyToBot = false;
-        if (message.reference?.messageId) {
-            try {
-                const repliedMsg = await message.channel.messages.fetch(message.reference.messageId);
-                isReplyToBot = repliedMsg.author.id === message.client.user.id;
-            } catch { }
-        }
-
-        await processMarkovResponse(message, isMentioned, isReplyToBot, config);
     }
 }
 
@@ -74,23 +45,8 @@ module.exports = [
         name: Events.ClientReady,
         once: true,
         execute: async (client) => {
-            const config = getConfig();
-            const channelId = config.channels?.markovChannel;
-            if (!channelId) return;
-
-            await markovService.init();
             await initModeration();
             await boosterRolesService.init(client);
-
-            const channel = client.channels.cache.get(channelId);
-            if (channel) {
-                const isEmpty = await markovService.isEmpty();
-                if (isEmpty) {
-                    await markovService.backfill(channel);
-                }
-            } else {
-                console.warn(`Markov channel ${channelId} not found.`);
-            }
         }
     },
     {
@@ -143,7 +99,6 @@ module.exports = [
             await newYearService.trackActivity(message.member);
 
             const config = getConfig();
-            await handleMarkov(message, config);
 
             // Feature: Meme Channel Moderation
             const deletedMeme = await moderateMemeChannel(message);
