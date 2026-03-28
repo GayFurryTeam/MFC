@@ -65,8 +65,14 @@
                 "name": "Фіолетовий",
                 "emoji": "💜"
             },
-            "pink": {
+            "lavender": {
                 "roleId": "1451306509928759338",
+                "color": "0xb39ddb",
+                "name": "Бузковий",
+                "emoji": "🪻"
+            },
+            "pink": {
+                "roleId": "1457869467995472014",
                 "color": "0xff5f9e",
                 "name": "Рожевий",
                 "emoji": "🩷"
