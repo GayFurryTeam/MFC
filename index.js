@@ -8,6 +8,7 @@ if (!process.env.DISCORD_TOKEN) {
     require('dotenv').config();
 }
 const db = require('./db');
+const levelingDb = require('./levelingDb');
 const { saveCache: saveUserCache } = require('./utils/userCache');
 const { saveCache: saveServerCache } = require('./utils/serverCache');
 
@@ -94,8 +95,9 @@ async function gracefulShutdown(signal) {
         await saveServerCache();
         console.log('Caches saved.');
 
-        // Close database pool
+        // Close database pools
         await db.closePool();
+        await levelingDb.closePool();
 
         // Destroy Discord client
         client.destroy();

@@ -9,7 +9,8 @@
         "inviteLogging": true,
         "ghostPing": true,
         "boosterRoles": true,
-        "newYearGreeting": true
+        "newYearGreeting": true,
+        "leveling": true
     },
     "newYear": {
         "roleId": "1454871005767143712",
@@ -102,4 +103,30 @@
         "maxServers": 500,
         "ttlHours": 168
     },
+    "leveling": {
+        "xpCooldown": 60,
+        "baseXpMin": 15,
+        "baseXpMax": 25,
+        "lengthBonusPerChars": 15,
+        "maxLengthBonus": 25,
+        "ignoredChannels": [],
+        "xpMultipliers": {
+            "1280773923411333192": 1.5
+        },
+        "textRoles": {
+            "5": "1291005714466078771",
+            "10": "1291005711840448584",
+            "20": "1291005708203986964",
+            "30": "1291005704920109127",
+            "40": "1291005701866524682",
+            "50": "1291005699354001441"
+        },
+        "voiceRoles": {
+            "3600": "1291008177374101560",
+            "86400": "1291008501812039770",
+            "259200": "1291008504731275346",
+            "604800": "1291008506643742864",
+            "2592000": "1291008508984164436"
+        }
+    }
 }

@@ -7,6 +7,8 @@ const countingService = require('../services/countingService');
 const activityService = require('../services/activityService');
 const boosterRolesService = require('../services/boosterRolesService');
 const newYearService = require('../services/newYearService');
+const levelingService = require('../services/levelingService');
+const voiceTrackingService = require('../services/voiceTrackingService');
 
 function getConfig() {
     try {
@@ -97,6 +99,9 @@ module.exports = [
 
             await activityService.updateActivity(message.author.id, message.author.username);
             await newYearService.trackActivity(message.member);
+
+            // Feature: Leveling XP
+            await levelingService.addXp(message.author.id, message.content.length, message.channel.id, message.member);
 
             const config = getConfig();
 
@@ -278,17 +283,20 @@ module.exports = [
         },
     },
 
-    // --- Voice State Update (New Year Activity Tracking) ---
+    // --- Voice State Update ---
     {
         name: Events.VoiceStateUpdate,
         execute: async (oldState, newState) => {
             if (newState.member?.user.bot) return;
 
-            // User joined a voice channel
+            // Activity tracking on join
             if (!oldState.channelId && newState.channelId) {
                 await activityService.updateActivity(newState.member.id, newState.member.user.username);
                 await newYearService.trackActivity(newState.member);
             }
+
+            // Voice time tracking for leveling
+            await voiceTrackingService.handleVoiceStateUpdate(oldState, newState);
         },
     }
 ];
