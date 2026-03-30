@@ -1,4 +1,8 @@
-const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
+const path = require('path');
+
+GlobalFonts.registerFromPath(path.join(__dirname, '../assets/fonts/NotoSans-Regular.ttf'), 'Noto Sans');
+GlobalFonts.registerFromPath(path.join(__dirname, '../assets/fonts/NotoSans-Bold.ttf'), 'Noto Sans');
 
 const CARD_WIDTH = 920;
 const CARD_HEIGHT = 280;
@@ -97,20 +101,20 @@ async function generateRankCard({
 
     // Display name
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 26px "Noto Sans"';
     const nameText = displayName || username;
     ctx.fillText(truncateText(ctx, nameText, textMaxWidth - 120), textX, 55);
 
     // Username (if different from display name)
     if (displayName && displayName !== username) {
         ctx.fillStyle = TEXT_SECONDARY;
-        ctx.font = '16px sans-serif';
+        ctx.font = '16px "Noto Sans"';
         ctx.fillText(`@${username}`, textX, 78);
     }
 
     // Level badge
     const levelText = `LVL ${level}`;
-    ctx.font = 'bold 18px sans-serif';
+    ctx.font = 'bold 18px "Noto Sans"';
     const levelWidth = ctx.measureText(levelText).width + 20;
     const levelX = textX + ctx.measureText(truncateText(ctx, nameText, textMaxWidth - 120)).width + 15;
 
@@ -121,76 +125,91 @@ async function generateRankCard({
 
     // Badge text
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px sans-serif';
+    ctx.font = 'bold 16px "Noto Sans"';
     ctx.fillText(levelText, Math.min(levelX, CARD_WIDTH - PADDING - 200) + 10, 54);
 
-    // --- Rank number (top-right) ---
-    ctx.fillStyle = TEXT_SECONDARY;
-    ctx.font = '16px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('RANK', CARD_WIDTH - PADDING, 45);
-    ctx.fillStyle = ACCENT_COLOR;
-    ctx.font = 'bold 36px sans-serif';
-    ctx.fillText(`#${rank}`, CARD_WIDTH - PADDING, 80);
-    ctx.textAlign = 'left';
-
-    // --- XP Progress Bar ---
-    const barX = textX;
-    const barY = 110;
-    const barWidth = CARD_WIDTH - textX - PADDING;
-    const barHeight = 24;
+    // --- Circular XP Progress ---
+    const circleRadius = 90;
+    const circleLineWidth = 10;
+    const circleCenterX = CARD_WIDTH - PADDING - circleRadius - 10;
+    const circleCenterY = CARD_HEIGHT / 2;
     const progress = requiredXp > 0 ? Math.min(currentXp / requiredXp, 1) : 0;
+    const startAngle = -Math.PI / 2;
+    const endAngle = startAngle + (Math.PI * 2 * progress);
 
-    // Bar background
-    roundRect(ctx, barX, barY, barWidth, barHeight, barHeight / 2);
-    ctx.fillStyle = BAR_BG;
-    ctx.fill();
+    // Circle background track
+    ctx.beginPath();
+    ctx.arc(circleCenterX, circleCenterY, circleRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = BAR_BG;
+    ctx.lineWidth = circleLineWidth;
+    ctx.stroke();
 
-    // Bar fill
+    // Circle progress fill
     if (progress > 0) {
-        const fillWidth = Math.max(barHeight, barWidth * progress);
-        roundRect(ctx, barX, barY, fillWidth, barHeight, barHeight / 2);
-        const barGrad = ctx.createLinearGradient(barX, barY, barX + fillWidth, barY);
-        barGrad.addColorStop(0, '#ff73fa');
-        barGrad.addColorStop(1, '#a855f7');
-        ctx.fillStyle = barGrad;
-        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(circleCenterX, circleCenterY, circleRadius, startAngle, endAngle);
+        const arcGrad = ctx.createLinearGradient(
+            circleCenterX - circleRadius, circleCenterY - circleRadius,
+            circleCenterX + circleRadius, circleCenterY + circleRadius
+        );
+        arcGrad.addColorStop(0, '#ff73fa');
+        arcGrad.addColorStop(1, '#a855f7');
+        ctx.strokeStyle = arcGrad;
+        ctx.lineWidth = circleLineWidth;
+        ctx.lineCap = 'round';
+        ctx.stroke();
     }
 
-    // XP text on bar
+    // XP text inside circle
+    ctx.textAlign = 'center';
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.font = 'bold 14px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${formatNumber(currentXp)} / ${formatNumber(requiredXp)} XP`, barX + barWidth - 10, barY + 17);
+    ctx.font = 'bold 22px "Noto Sans"';
+    ctx.fillText(`${formatNumber(currentXp)}`, circleCenterX, circleCenterY - 8);
+    ctx.fillStyle = TEXT_SECONDARY;
+    ctx.font = '14px "Noto Sans"';
+    ctx.fillText(`/ ${formatNumber(requiredXp)} XP`, circleCenterX, circleCenterY + 14);
+
+    // Percentage below
+    ctx.fillStyle = ACCENT_COLOR;
+    ctx.font = 'bold 16px "Noto Sans"';
+    ctx.fillText(`${Math.round(progress * 100)}%`, circleCenterX, circleCenterY + 38);
     ctx.textAlign = 'left';
 
+    // --- Rank number ---
+    ctx.fillStyle = TEXT_SECONDARY;
+    ctx.font = '14px "Noto Sans"';
+    ctx.fillText('RANK', textX, 100);
+    ctx.fillStyle = ACCENT_COLOR;
+    ctx.font = 'bold 30px "Noto Sans"';
+    ctx.fillText(`#${rank}`, textX + 50, 100);
+
     // --- Stats row ---
-    const statsY = 165;
-    ctx.font = '15px sans-serif';
+    const statsY = 140;
+    const maxStatsWidth = circleCenterX - circleRadius - circleLineWidth - textX - 10;
 
     // Total XP
     ctx.fillStyle = TEXT_SECONDARY;
+    ctx.font = '15px "Noto Sans"';
     ctx.fillText('Всього XP:', textX, statsY);
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.font = 'bold 15px sans-serif';
+    ctx.font = 'bold 15px "Noto Sans"';
     ctx.fillText(formatNumber(totalXp), textX + 82, statsY);
 
     // Messages
     ctx.fillStyle = TEXT_SECONDARY;
-    ctx.font = '15px sans-serif';
-    ctx.fillText('Повідомлень:', textX + 180, statsY);
+    ctx.font = '15px "Noto Sans"';
+    ctx.fillText('Повідомлень:', textX, statsY + 28);
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.font = 'bold 15px sans-serif';
-    ctx.fillText(formatNumber(totalMessages), textX + 290, statsY);
+    ctx.font = 'bold 15px "Noto Sans"';
+    ctx.fillText(formatNumber(totalMessages), textX + 110, statsY + 28);
 
-    // --- Voice time ---
-    const voiceY = 195;
+    // Voice time
     ctx.fillStyle = TEXT_SECONDARY;
-    ctx.font = '15px sans-serif';
-    ctx.fillText('Голосовий час:', textX, voiceY);
+    ctx.font = '15px "Noto Sans"';
+    ctx.fillText('Голосовий час:', textX, statsY + 56);
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.font = 'bold 15px sans-serif';
-    ctx.fillText(voiceTime || '0хв', textX + 110, voiceY);
+    ctx.font = 'bold 15px "Noto Sans"';
+    ctx.fillText(voiceTime || '0хв', textX + 116, statsY + 56);
 
     // --- Decorative bottom line ---
     const lineGrad = ctx.createLinearGradient(PADDING, 0, CARD_WIDTH - PADDING, 0);

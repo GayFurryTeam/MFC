@@ -66,6 +66,10 @@ module.exports = {
         });
 
         const attachment = new AttachmentBuilder(buffer, { name: 'rank.png' });
-        await interaction.editReply({ files: [attachment] });
+        const reply = await interaction.editReply({ files: [attachment] });
+
+        setTimeout(() => {
+            reply.delete().catch(() => {});
+        }, 5000);
     },
 };
