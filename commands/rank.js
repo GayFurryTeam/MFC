@@ -1,8 +1,22 @@
-const { SlashCommandBuilder, AttachmentBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, ContainerBuilder, MessageFlags } = require('discord.js');
 const { getMemberAutocomplete, resolveMember } = require('../utils/memberResolver');
 const levelingService = require('../services/levelingService');
 const voiceTrackingService = require('../services/voiceTrackingService');
-const { generateRankCard } = require('../utils/rankCard');
+
+function formatNumber(num) {
+    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+    if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+    return num.toString();
+}
+
+function buildProgressBar(current, required, length = 16) {
+    const progress = required > 0 ? Math.min(current / required, 1) : 0;
+    const filled = Math.round(progress * length);
+    const empty = length - filled;
+    const bar = '▓'.repeat(filled) + '░'.repeat(empty);
+    const percent = Math.round(progress * 100);
+    return `\`${bar}\` **${percent}%**`;
+}
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -51,25 +65,49 @@ module.exports = {
         const totalXpForNextLevel = levelingService.getTotalXpForLevel(level + 1);
         const currentXp = userData.xp - totalXpForCurrentLevel;
         const requiredXp = totalXpForNextLevel - totalXpForCurrentLevel;
+        const voiceTime = voiceTrackingService.formatVoiceTime(voiceSeconds);
 
-        const buffer = await generateRankCard({
-            avatarUrl: member.user.displayAvatarURL({ size: 256, extension: 'png' }),
-            username: member.user.username,
-            displayName: member.displayName,
-            level,
-            currentXp,
-            requiredXp,
-            totalXp: userData.xp,
-            rank,
-            voiceTime: voiceTrackingService.formatVoiceTime(voiceSeconds),
-            totalMessages: userData.total_messages,
+        const container = new ContainerBuilder()
+            .setAccentColor(member.displayColor || 0xff73fa);
+
+        // Header: avatar + name + rank
+        container.addSectionComponents(section =>
+            section
+                .addTextDisplayComponents(
+                    td => td.setContent(`### ${member.displayName}`),
+                    td => td.setContent(`@${member.user.username} · **LVL ${level}** · Ранг **#${rank}**`)
+                )
+                .setThumbnailAccessory(thumb =>
+                    thumb.setURL(member.user.displayAvatarURL({ size: 256 }))
+                )
+        );
+
+        container.addSeparatorComponents(sep => sep);
+
+        // Progress bar
+        container.addTextDisplayComponents(
+            td => td.setContent(`**Прогрес до LVL ${level + 1}**`),
+            td => td.setContent(`${buildProgressBar(currentXp, requiredXp)}`),
+            td => td.setContent(`\`${formatNumber(currentXp)} / ${formatNumber(requiredXp)} XP\``)
+        );
+
+        container.addSeparatorComponents(sep => sep);
+
+        // Stats
+        container.addTextDisplayComponents(
+            td => td.setContent(`**📊 Статистика**`),
+            td => td.setContent(`Всього XP: **${formatNumber(userData.xp)}**\nПовідомлень: **${formatNumber(userData.total_messages)}**\nГолосовий час: **${voiceTime || '0хв'}**`)
+        );
+
+        await interaction.editReply({
+            components: [container],
+            flags: MessageFlags.IsComponentsV2,
         });
 
-        const attachment = new AttachmentBuilder(buffer, { name: 'rank.png' });
-        const reply = await interaction.editReply({ files: [attachment] });
-
-        setTimeout(() => {
-            reply.delete().catch(() => {});
+        setTimeout(async () => {
+            try {
+                await interaction.deleteReply();
+            } catch {}
         }, 5000);
     },
 };
