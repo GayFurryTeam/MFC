@@ -74,8 +74,8 @@ module.exports = {
         container.addSectionComponents(section =>
             section
                 .addTextDisplayComponents(
-                    td => td.setContent(`### ${member.displayName}`),
-                    td => td.setContent(`@${member.user.username} · **LVL ${level}** · Ранг **#${rank}**`)
+                    { type: 10, content: `### ${member.displayName}` },
+                    { type: 10, content: `@${member.user.username} · **LVL ${level}** · Ранг **#${rank}**` }
                 )
                 .setThumbnailAccessory(thumb =>
                     thumb.setURL(member.user.displayAvatarURL({ size: 256 }))
@@ -86,17 +86,17 @@ module.exports = {
 
         // Progress bar
         container.addTextDisplayComponents(
-            td => td.setContent(`**Прогрес до LVL ${level + 1}**`),
-            td => td.setContent(`${buildProgressBar(currentXp, requiredXp)}`),
-            td => td.setContent(`\`${formatNumber(currentXp)} / ${formatNumber(requiredXp)} XP\``)
+            { type: 10, content: `**Прогрес до LVL ${level + 1}**` },
+            { type: 10, content: `${buildProgressBar(currentXp, requiredXp)}` },
+            { type: 10, content: `\`${formatNumber(currentXp)} / ${formatNumber(requiredXp)} XP\`` }
         );
 
         container.addSeparatorComponents(sep => sep);
 
         // Stats
         container.addTextDisplayComponents(
-            td => td.setContent(`**📊 Статистика**`),
-            td => td.setContent(`Всього XP: **${formatNumber(userData.xp)}**\nПовідомлень: **${formatNumber(userData.total_messages)}**\nГолосовий час: **${voiceTime || '0хв'}**`)
+            { type: 10, content: `**📊 Статистика**` },
+            { type: 10, content: `Всього XP: **${formatNumber(userData.xp)}**\nПовідомлень: **${formatNumber(userData.total_messages)}**\nГолосовий час: **${voiceTime || '0хв'}**` }
         );
 
         await interaction.editReply({
