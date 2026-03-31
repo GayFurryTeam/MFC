@@ -12,7 +12,7 @@ const recentMessages = new Map();
 const spamScores = new Map();
 
 // Anti-abuse constants
-const MIN_MESSAGE_LENGTH = 5;
+const MIN_MESSAGE_LENGTH = 3;
 const MAX_RECENT_MESSAGES = 5;
 const DUPLICATE_THRESHOLD = 0.8;
 const SPAM_SCORE_LIMIT = 8;
@@ -243,8 +243,17 @@ async function addXp(userId, messageContent, channel, member) {
     );
 
     const row = result.rows[0];
-    const newLevel = getLevelFromXp(row.xp);
+    let currentXp = row.xp;
     const oldLevel = row.level;
+    
+    // Автоматично виправляємо дефіцит XP у базі при нарахуванні, якщо їх XP впало нижче їхнього поточного рівня
+    const requiredBaseXp = getTotalXpForLevel(oldLevel);
+    if (currentXp < requiredBaseXp + totalXp) {
+        currentXp = requiredBaseXp + totalXp;
+        await db.query('UPDATE user_levels SET xp = $2 WHERE user_id = $1', [userId, currentXp]);
+    }
+
+    const newLevel = getLevelFromXp(currentXp);
 
     if (newLevel > oldLevel) {
         // Update level in DB
@@ -316,7 +325,7 @@ async function announceLevelUp(member, newLevel) {
         if (!channel) return;
 
         await channel.send(
-            `🎉 <@${member.id}> досяг **${newLevel} рівня**! Продовжуй спілкуватися!`
+            `<@${member.id}> досяг **${newLevel} рівня**! Продовжуй спілкуватися!`
         );
     } catch (error) {
         console.error(`[Leveling] Failed to announce level up:`, error.message);
@@ -331,7 +340,18 @@ async function getUserData(userId) {
     if (result.rows.length === 0) {
         return { user_id: userId, xp: 0, level: 0, total_messages: 0 };
     }
-    return result.rows[0];
+    
+    const data = result.rows[0];
+    const requiredBase = getTotalXpForLevel(data.level);
+    
+    // Авто-виправлення дефіциту у БД при запиті даних
+    if (data.xp < requiredBase) {
+        data.xp = requiredBase;
+        // Оновлюємо у БД асинхронно без чекання, або з await (тут await)
+        await db.query('UPDATE user_levels SET xp = $2 WHERE user_id = $1', [userId, requiredBase]);
+    }
+    
+    return data;
 }
 
 async function getRank(userId) {

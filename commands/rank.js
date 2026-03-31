@@ -4,15 +4,17 @@ const levelingService = require('../services/levelingService');
 const voiceTrackingService = require('../services/voiceTrackingService');
 
 function formatNumber(num) {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+    const isNegative = num < 0;
+    const absNum = Math.abs(num);
+    if (absNum >= 1000000) return (isNegative ? '-' : '') + (absNum / 1000000).toFixed(1) + 'M';
+    if (absNum >= 1000) return (isNegative ? '-' : '') + (absNum / 1000).toFixed(1) + 'K';
     return num.toString();
 }
 
 function buildProgressBar(current, required, length = 16) {
-    const progress = required > 0 ? Math.min(current / required, 1) : 0;
+    const progress = required > 0 ? Math.max(0, Math.min(current / required, 1)) : 0;
     const filled = Math.round(progress * length);
-    const empty = length - filled;
+    const empty = Math.max(0, length - filled);
     const bar = '▓'.repeat(filled) + '░'.repeat(empty);
     const percent = Math.round(progress * 100);
     return `\`${bar}\` **${percent}%**`;
@@ -63,7 +65,7 @@ module.exports = {
         const level = userData.level;
         const totalXpForCurrentLevel = levelingService.getTotalXpForLevel(level);
         const totalXpForNextLevel = levelingService.getTotalXpForLevel(level + 1);
-        const currentXp = userData.xp - totalXpForCurrentLevel;
+        const currentXp = Math.max(0, userData.xp - totalXpForCurrentLevel);
         const requiredXp = totalXpForNextLevel - totalXpForCurrentLevel;
         const voiceTime = voiceTrackingService.formatVoiceTime(voiceSeconds);
 
