@@ -5,12 +5,39 @@ const db = require('../levelingDb');
 // In-memory cooldown tracking
 const xpCooldowns = new Map();
 
-// Cleanup expired cooldowns every 5 minutes
+// Anti-abuse: recent messages per user (userId -> [{ content, timestamp }])
+const recentMessages = new Map();
+
+// Anti-abuse: spam score per user (userId -> { score, lastDecay })
+const spamScores = new Map();
+
+// Anti-abuse constants
+const MIN_MESSAGE_LENGTH = 5;
+const MAX_RECENT_MESSAGES = 5;
+const DUPLICATE_THRESHOLD = 0.8;
+const SPAM_SCORE_LIMIT = 8;
+const SPAM_SCORE_DECAY_MS = 30_000;
+const REPEATED_CHAR_RATIO = 0.7;
+
+// Cleanup expired data every 5 minutes
 setInterval(() => {
     const now = Date.now();
     for (const [userId, timestamp] of xpCooldowns) {
         if (now - timestamp > 120_000) {
             xpCooldowns.delete(userId);
+        }
+    }
+    for (const [userId, messages] of recentMessages) {
+        const fresh = messages.filter(m => now - m.timestamp < 300_000);
+        if (fresh.length === 0) {
+            recentMessages.delete(userId);
+        } else {
+            recentMessages.set(userId, fresh);
+        }
+    }
+    for (const [userId, data] of spamScores) {
+        if (now - data.lastDecay > 600_000) {
+            spamScores.delete(userId);
         }
     }
 }, 300_000);
@@ -27,8 +54,13 @@ function getConfig() {
 }
 
 // XP needed to go from level N to level N+1
+// Steep quadratic curve: leveling is a long-term commitment
+const XP_QUADRATIC = 100;
+const XP_LINEAR = 500;
+const XP_BASE = 1000;
+
 function getXpForLevel(level) {
-    return Math.floor(5 * (level * level + 10.7 * level + 1));
+    return XP_QUADRATIC * level * level + XP_LINEAR * level + XP_BASE;
 }
 
 // Total cumulative XP needed to reach a given level
@@ -53,22 +85,130 @@ function getLevelFromXp(totalXp) {
     return level;
 }
 
+// --- Anti-abuse helpers ---
+
+// Check if message is too short to earn XP
+function isTooShort(content) {
+    const cleaned = content.replace(/\s+/g, '');
+    return cleaned.length < MIN_MESSAGE_LENGTH;
+}
+
+// Check if message is mostly repeated characters (e.g. "aaaaaaa", "hahaha")
+function isRepeatedChars(content) {
+    const cleaned = content.replace(/\s+/g, '').toLowerCase();
+    if (cleaned.length < 4) return false;
+
+    const charCounts = {};
+    for (const char of cleaned) {
+        charCounts[char] = (charCounts[char] || 0) + 1;
+    }
+
+    const maxCount = Math.max(...Object.values(charCounts));
+    return maxCount / cleaned.length >= REPEATED_CHAR_RATIO;
+}
+
+// Check if message is mostly emoji/special characters (non-letter content)
+function isEmojiSpam(content) {
+    const letters = content.replace(/[\s\p{Emoji_Presentation}\p{Extended_Pictographic}\p{So}]/gu, '');
+    return letters.length < MIN_MESSAGE_LENGTH && content.length > 0;
+}
+
+// Simple similarity check (Jaccard on words)
+function similarity(a, b) {
+    const wordsA = new Set(a.toLowerCase().split(/\s+/).filter(Boolean));
+    const wordsB = new Set(b.toLowerCase().split(/\s+/).filter(Boolean));
+    if (wordsA.size === 0 && wordsB.size === 0) return 1;
+    if (wordsA.size === 0 || wordsB.size === 0) return 0;
+
+    let intersection = 0;
+    for (const word of wordsA) {
+        if (wordsB.has(word)) intersection++;
+    }
+    const union = new Set([...wordsA, ...wordsB]).size;
+    return intersection / union;
+}
+
+// Check if message is duplicate/similar to recent messages
+function isDuplicate(userId, content) {
+    const recent = recentMessages.get(userId) || [];
+    for (const msg of recent) {
+        if (similarity(content, msg.content) >= DUPLICATE_THRESHOLD) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Track message for anti-abuse
+function trackMessage(userId, content) {
+    const recent = recentMessages.get(userId) || [];
+    recent.push({ content, timestamp: Date.now() });
+    if (recent.length > MAX_RECENT_MESSAGES) {
+        recent.shift();
+    }
+    recentMessages.set(userId, recent);
+}
+
+// Update and check spam score (returns true if spamming)
+function isSpamming(userId) {
+    const now = Date.now();
+    const data = spamScores.get(userId) || { score: 0, lastDecay: now };
+
+    // Decay score over time
+    const elapsed = now - data.lastDecay;
+    const decayAmount = Math.floor(elapsed / SPAM_SCORE_DECAY_MS);
+    if (decayAmount > 0) {
+        data.score = Math.max(0, data.score - decayAmount);
+        data.lastDecay = now;
+    }
+
+    // Increment score
+    data.score++;
+    spamScores.set(userId, data);
+
+    return data.score > SPAM_SCORE_LIMIT;
+}
+
+// Full anti-abuse check — returns reason string if blocked, null if OK
+function checkAntiAbuse(userId, content) {
+    if (isTooShort(content)) return 'too_short';
+    if (isRepeatedChars(content)) return 'repeated_chars';
+    if (isEmojiSpam(content)) return 'emoji_spam';
+    if (isDuplicate(userId, content)) return 'duplicate';
+    if (isSpamming(userId)) return 'spam_rate';
+    return null;
+}
+
 // Main function: add XP from a message
-async function addXp(userId, messageLength, channelId, member) {
+async function addXp(userId, messageContent, channel, member) {
     const config = getConfig();
     if (!config.features?.leveling) return null;
 
     const lc = config.leveling || {};
+    const channelId = channel.id;
+    const parentId = channel.parentId;
 
     // Check ignored channels
     if (lc.ignoredChannels?.includes(channelId)) return null;
+
+    // Check ignored categories
+    if (parentId && lc.ignoredCategories?.includes(parentId)) return null;
+
+    // Check channels without a category
+    if (!parentId && lc.ignoreNoCategory) return null;
 
     // Check cooldown
     const cooldownMs = (lc.xpCooldown || 60) * 1000;
     const lastXp = xpCooldowns.get(userId);
     if (lastXp && Date.now() - lastXp < cooldownMs) return null;
 
+    // Anti-abuse checks
+    const abuseReason = checkAntiAbuse(userId, messageContent);
+    trackMessage(userId, messageContent);
+    if (abuseReason) return null;
+
     // Calculate hybrid XP
+    const messageLength = messageContent.length;
     const baseMin = lc.baseXpMin || 15;
     const baseMax = lc.baseXpMax || 25;
     const baseXp = Math.floor(Math.random() * (baseMax - baseMin + 1)) + baseMin;
@@ -118,8 +258,8 @@ async function addXp(userId, messageLength, channelId, member) {
             await checkAndUpdateTextRoles(member, newLevel);
         }
 
-        // Send DM
-        await sendLevelUpDm(member, newLevel);
+        // Announce level up in public channel
+        await announceLevelUp(member, newLevel);
 
         return { leveledUp: true, newLevel, xpGained: totalXp };
     }
@@ -165,14 +305,21 @@ async function checkAndUpdateTextRoles(member, newLevel) {
     }
 }
 
-async function sendLevelUpDm(member, newLevel) {
+async function announceLevelUp(member, newLevel) {
     if (!member) return;
     try {
-        await member.send(
-            `🎉 Вітаю! Ти досяг **${newLevel} рівня** на сервері! Продовжуй спілкуватися!`
+        const config = getConfig();
+        const channelId = config.leveling?.levelUpChannelId;
+        if (!channelId) return;
+
+        const channel = member.guild.channels.cache.get(channelId);
+        if (!channel) return;
+
+        await channel.send(
+            `🎉 <@${member.id}> досяг **${newLevel} рівня**! Продовжуй спілкуватися!`
         );
-    } catch {
-        // User has DMs disabled — silently ignore
+    } catch (error) {
+        console.error(`[Leveling] Failed to announce level up:`, error.message);
     }
 }
 

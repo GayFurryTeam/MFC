@@ -101,7 +101,7 @@ module.exports = [
             await newYearService.trackActivity(message.member);
 
             // Feature: Leveling XP
-            await levelingService.addXp(message.author.id, message.content.length, message.channel.id, message.member);
+            await levelingService.addXp(message.author.id, message.content, message.channel, message.member);
 
             const config = getConfig();
 

@@ -111,11 +111,20 @@
     },
     "leveling": {
         "xpCooldown": 60,
+        "levelUpChannelId": "1488459309921861633",
         "baseXpMin": 15,
         "baseXpMax": 25,
         "lengthBonusPerChars": 15,
         "maxLengthBonus": 25,
-        "ignoredChannels": [],
+        "ignoredChannels": [
+            "1312602926329368626",
+            "1445069113537073152"
+        ],
+        "ignoredCategories": [
+            "1271458223886696469",
+            "1271458513062854718"
+        ],
+        "ignoreNoCategory": true,
         "xpMultipliers": {
             "1280773923411333192": 1.5
         },

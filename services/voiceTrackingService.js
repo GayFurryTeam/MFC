@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('../levelingDb');
+const levelingService = require('./levelingService');
 
 // Active voice sessions: userId -> { joinTimestamp, channelId, guildId }
 const activeSessions = new Map();
@@ -71,6 +72,9 @@ function startTracking(userId, channelId, guildId) {
     });
 }
 
+// Voice XP rate: 0.175 XP per second (~10.5 XP/min, 630 XP/hour)
+const VOICE_XP_PER_SECOND = 0.175;
+
 // Flush accumulated time for a user and save to DB
 async function flushTime(userId, member) {
     const session = activeSessions.get(userId);
@@ -97,7 +101,43 @@ async function flushTime(userId, member) {
         await checkAndUpdateVoiceRoles(member, totalSeconds);
     }
 
+    // Award voice XP
+    await awardVoiceXp(userId, elapsed, member);
+
     return totalSeconds;
+}
+
+// Add XP based on voice time
+async function awardVoiceXp(userId, elapsedSeconds, member) {
+    const config = getConfig();
+    if (!config.features?.leveling) return;
+
+    const voiceXp = Math.floor(elapsedSeconds * VOICE_XP_PER_SECOND);
+    if (voiceXp <= 0) return;
+
+    const result = await db.query(
+        `INSERT INTO user_levels (user_id, xp, level, total_messages)
+         VALUES ($1, $2, 0, 0)
+         ON CONFLICT (user_id) DO UPDATE
+         SET xp = user_levels.xp + $2
+         RETURNING xp, level`,
+        [userId, voiceXp]
+    );
+
+    const row = result.rows[0];
+    const newLevel = levelingService.getLevelFromXp(row.xp);
+    const oldLevel = row.level;
+
+    if (newLevel > oldLevel) {
+        await db.query(
+            'UPDATE user_levels SET level = $2 WHERE user_id = $1',
+            [userId, newLevel]
+        );
+
+        if (member) {
+            await levelingService.checkAndUpdateTextRoles(member, newLevel);
+        }
+    }
 }
 
 // Stop tracking and flush
