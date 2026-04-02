@@ -1,5 +1,6 @@
 const { Events } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
+const { checkAndAssignNitroRole } = require('../services/nitroService');
 const activityService = require('../services/activityService');
 const fs = require('fs');
 const path = require('path');
@@ -34,6 +35,13 @@ module.exports = [
                         console.log(`[Auto-Tag] Added role to ${newUser.tag}`);
                     } else if (result.action === 'removed') {
                         console.log(`[Auto-Tag] Removed role from ${newUser.tag}`);
+                    }
+
+                    const nitroResult = await checkAndAssignNitroRole(member, newUser);
+                    if (nitroResult.action === 'added') {
+                        console.log(`[Auto-Nitro] Added role to ${newUser.tag}`);
+                    } else if (nitroResult.action === 'removed') {
+                        console.log(`[Auto-Nitro] Removed role from ${newUser.tag}`);
                     }
                 }
             } catch (error) {
