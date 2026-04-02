@@ -48,13 +48,21 @@ async function init(client) {
     periodicInterval = setInterval(() => periodicUpdate(client), 60_000);
 }
 
-// Check if a voice state counts as valid (not deafened, not alone)
+// Check if a channel has at least one non-bot member with mic on
+function channelHasMicOn(channel) {
+    if (!channel) return false;
+    return channel.members.some(m => !m.user.bot && !m.voice.selfMute && !m.voice.serverMute);
+}
+
+// Check if a voice state counts as valid (not deafened, not alone, at least one mic on)
 function isValidVoiceSession(voiceState) {
     if (voiceState.selfDeaf || voiceState.serverDeaf) return false;
     if (!voiceState.channel) return false;
 
     const nonBotMembers = voiceState.channel.members.filter(m => !m.user.bot);
-    return nonBotMembers.size >= 2;
+    if (nonBotMembers.size < 2) return false;
+
+    return channelHasMicOn(voiceState.channel);
 }
 
 // Get count of non-bot, non-deafened members in a channel
@@ -185,7 +193,7 @@ async function handleVoiceStateUpdate(oldState, newState) {
         return;
     }
 
-    // Case 4: Deaf/Undeaf (same channel)
+    // Case 4: State change (same channel)
     if (oldState.channelId === newState.channelId) {
         const wasDeaf = oldState.selfDeaf || oldState.serverDeaf;
         const isDeaf = newState.selfDeaf || newState.serverDeaf;
@@ -193,7 +201,6 @@ async function handleVoiceStateUpdate(oldState, newState) {
         if (!wasDeaf && isDeaf) {
             // Became deafened — stop tracking
             await stopTracking(userId, member);
-            // This user going "inactive" might leave others alone effectively
             await checkChannelEligibility(newChannel, guildId);
             return;
         }
@@ -203,9 +210,16 @@ async function handleVoiceStateUpdate(oldState, newState) {
             if (isValidVoiceSession(newState)) {
                 startTracking(userId, newState.channelId, guildId);
             }
-            // This user becoming active might enable tracking for others
             await checkChannelBecameActive(newChannel, guildId);
             return;
+        }
+
+        const wasMuted = oldState.selfMute || oldState.serverMute;
+        const isMuted = newState.selfMute || newState.serverMute;
+
+        if (wasMuted !== isMuted) {
+            // Mic state changed — re-check all members in channel
+            await checkChannelEligibility(newChannel, guildId);
         }
     }
 }
