@@ -6,6 +6,7 @@ const { moderateMemeChannel, moderateAssociationGame, moderateEditedMessage, ini
 const countingService = require('../services/countingService');
 const activityService = require('../services/activityService');
 const boosterRolesService = require('../services/boosterRolesService');
+const { checkAndAssignNitroRole, startNitroRoleSweep } = require('../services/nitroService');
 const newYearService = require('../services/newYearService');
 const levelingService = require('../services/levelingService');
 const voiceTrackingService = require('../services/voiceTrackingService');
@@ -49,6 +50,7 @@ module.exports = [
         execute: async (client) => {
             await initModeration();
             await boosterRolesService.init(client);
+            await startNitroRoleSweep(client);
         }
     },
     {
@@ -262,23 +264,68 @@ module.exports = [
         },
     },
 
-    // --- Booster Role Lost ---
+    // --- Member Update ---
     {
         name: Events.GuildMemberUpdate,
         execute: async (oldMember, newMember) => {
             const config = getConfig();
-            if (!config.features?.boosterRoles) return;
+            const boostStarted = !oldMember.premiumSinceTimestamp && !!newMember.premiumSinceTimestamp;
+            const boostEnded = !!oldMember.premiumSinceTimestamp && !newMember.premiumSinceTimestamp;
+
+            if (boostStarted) {
+                await Logger.log(
+                    newMember.guild,
+                    'Буст сервера активовано',
+                    `<@${newMember.id}> почав бустити сервер.`,
+                    '#FF73FA',
+                    [
+                        { name: 'Учасник', value: `${newMember.user.tag} (${newMember.id})`, inline: true },
+                        { name: 'Початок буста', value: `<t:${Math.floor(newMember.premiumSinceTimestamp / 1000)}:F>`, inline: true }
+                    ],
+                    { channelId: config.channels?.serverLogs }
+                );
+            }
+
+            if (boostEnded) {
+                const boostEndedTimestamp = Math.floor(Date.now() / 1000);
+                await Logger.log(
+                    newMember.guild,
+                    'Буст сервера завершено',
+                    `<@${newMember.id}> більше не бустить сервер.`,
+                    '#FF4D6D',
+                    [
+                        { name: 'Учасник', value: `${newMember.user.tag} (${newMember.id})`, inline: true },
+                        { name: 'Буст був активний з', value: `<t:${Math.floor(oldMember.premiumSinceTimestamp / 1000)}:F>`, inline: true },
+                        { name: 'Завершено', value: `<t:${boostEndedTimestamp}:F>`, inline: true }
+                    ],
+                    { channelId: config.channels?.serverLogs }
+                );
+            }
 
             const boosterRoleId = boosterRolesService.getBoosterRoleId();
-            if (!boosterRoleId) return;
+            const hadBoosterRole = boosterRoleId ? oldMember.roles.cache.has(boosterRoleId) : false;
+            const hasBoosterRole = boosterRoleId ? newMember.roles.cache.has(boosterRoleId) : false;
 
-            // Check if member lost the booster role
-            const hadBoosterRole = oldMember.roles.cache.has(boosterRoleId);
-            const hasBoosterRole = newMember.roles.cache.has(boosterRoleId);
-
-            if (hadBoosterRole && !hasBoosterRole) {
+            if (config.features?.boosterRoles && (boostEnded || (hadBoosterRole && !hasBoosterRole))) {
                 console.log(`[BoosterRoles] ${newMember.user.tag} lost booster role`);
                 await boosterRolesService.handleBoosterLost(newMember);
+            }
+
+            const nitroRelevantUpdate = boostStarted ||
+                boostEnded ||
+                oldMember.avatar !== newMember.avatar ||
+                oldMember.banner !== newMember.banner;
+
+            if (nitroRelevantUpdate) {
+                const nitroResult = await checkAndAssignNitroRole(newMember, newMember.user);
+
+                if (nitroResult.action === 'added') {
+                    console.log(`[Auto-Nitro] Added role to ${newMember.user.tag} via GuildMemberUpdate (${nitroResult.indicators?.join(', ') || 'no indicators'})`);
+                } else if (nitroResult.action === 'removed') {
+                    console.log(`[Auto-Nitro] Removed role from ${newMember.user.tag} via GuildMemberUpdate`);
+                } else if (nitroResult.action === 'error') {
+                    console.warn(`[Auto-Nitro] GuildMemberUpdate sync failed for ${newMember.user.tag}: ${nitroResult.message}`);
+                }
             }
         },
     },

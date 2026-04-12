@@ -133,19 +133,11 @@ async function awardVoiceXp(userId, elapsedSeconds, member) {
     );
 
     const row = result.rows[0];
-    const newLevel = levelingService.getLevelFromXp(row.xp);
-    const oldLevel = row.level;
-
-    if (newLevel > oldLevel) {
-        await db.query(
-            'UPDATE user_levels SET level = $2 WHERE user_id = $1',
-            [userId, newLevel]
-        );
-
-        if (member) {
-            await levelingService.checkAndUpdateTextRoles(member, newLevel);
-        }
-    }
+    await levelingService.syncLevelState(userId, row.xp, row.level, member, {
+        announce: true,
+        source: 'voice_xp',
+        previousXp: row.xp - voiceXp,
+    });
 }
 
 // Stop tracking and flush
