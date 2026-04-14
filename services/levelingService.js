@@ -212,8 +212,8 @@ async function announceLevelUp(member, newLevel) {
         const channel = member.guild.channels.cache.get(channelId);
         if (!channel) return;
 
-        await channel.send(
-            `<@${member.id}> РґРѕСЃСЏРі **${newLevel} СЂС–РІРЅСЏ**! РџСЂРѕРґРѕРІР¶СѓР№ СЃРїС–Р»РєСѓРІР°С‚РёСЃСЏ!`
+        return channel.send(
+            `<@${member.id}> досяг **${newLevel} рівня**! Продовжуй спілкуватися!`
         );
     } catch (error) {
         console.error('[Leveling] Failed to announce level up:', error.message);
