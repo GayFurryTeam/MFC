@@ -81,9 +81,7 @@ class CountingService {
 
     async handleInvalidMessage(message, reason) {
         try {
-            await message.delete();
-            const reply = await message.channel.send(`<@${message.author.id}>, ${reason}`);
-            setTimeout(() => reply.delete().catch(() => { }), 5000); // Delete warning after 5s
+            await message.channel.send(`<@${message.author.id}>, ${reason}`);
         } catch (error) {
             console.error('Failed to handle invalid message:', error);
         }
