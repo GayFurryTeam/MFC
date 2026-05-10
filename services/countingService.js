@@ -70,12 +70,34 @@ class CountingService {
                 SET current_number = $1, last_user_id = $2, last_message_id = $3, updated_at = CURRENT_TIMESTAMP 
                 WHERE guild_id = $4
             `, [number, message.author.id, message.id, message.guild.id]);
+            await this.pinMilestoneMessage(message, number);
 
             await message.react('✅');
 
         } catch (error) {
             console.error('Error in counting game:', error);
             await message.react('❌');
+        }
+    }
+
+    shouldPinMilestoneNumber(number) {
+        const value = number.toString();
+        return number % 100 === 0 || (value.length >= 4 && /^(\d)\1+$/.test(value));
+    }
+
+    async pinMilestoneMessage(message, number) {
+        if (!this.shouldPinMilestoneNumber(number)) return;
+        if (message.pinned) return;
+
+        try {
+            if (message.pinnable === false) {
+                console.warn(`[Counting] Cannot pin milestone message ${message.id} for number ${number}: missing permissions or unsupported channel.`);
+                return;
+            }
+
+            await message.pin(`Counting milestone: ${number}`);
+        } catch (error) {
+            console.error(`[Counting] Failed to pin milestone message ${message.id} for number ${number}:`, error);
         }
     }
 
