@@ -10,7 +10,8 @@
         "ghostPing": true,
         "boosterRoles": true,
         "newYearGreeting": true,
-        "leveling": true
+        "leveling": true,
+        "twitchStreamNotifications": true
     },
     "newYear": {
         "roleId": "1454871005767143712",
@@ -95,6 +96,7 @@
         "associationChannelId": "1438093538075349112",
         "commandLogs": "1440728304922525728",
         "commandsAllowed": "1312602926329368626",
+        "twitchStreams": "1505561210366726264",
         "birthday": "1312602966058074122",
         "offers": "1440728304922525728",
         "reports": "1440728304922525728"

@@ -2,6 +2,7 @@ const { Events } = require('discord.js');
 const { checkAndAssignRole } = require('../services/tagService');
 const { checkAndAssignNitroRole } = require('../services/nitroService');
 const activityService = require('../services/activityService');
+const twitchStreamService = require('../services/twitchStreamService');
 const fs = require('fs');
 const path = require('path');
 
@@ -50,20 +51,24 @@ module.exports = [
         },
     },
 
-    // --- Presence Update (Activity tracking only, no logging) ---
+    // --- Presence Update (activity tracking + Twitch stream announcements) ---
     {
         name: Events.PresenceUpdate,
         execute: async (oldPresence, newPresence) => {
-            if (!oldPresence || !newPresence) return;
-            if (newPresence.user.bot) return;
-            if (oldPresence.guild.id !== newPresence.guild.id) return;
+            if (!newPresence) return;
+
+            const user = newPresence.user || newPresence.member?.user;
+            if (user?.bot) return;
+            if (oldPresence?.guild?.id && oldPresence.guild.id !== newPresence.guild.id) return;
+
+            await twitchStreamService.handlePresenceUpdate(newPresence);
 
             // Helper to check if a presence is effectively offline
             const isOffline = (p) => p.status === 'offline' || p.status === 'invisible' || !p.clientStatus;
 
             // Track activity if user is online
             if (!isOffline(newPresence)) {
-                await activityService.updateActivity(newPresence.userId, newPresence.user.username);
+                await activityService.updateActivity(newPresence.userId, user?.username || newPresence.userId);
             }
         },
     }
