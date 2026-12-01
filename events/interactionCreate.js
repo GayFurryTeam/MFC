@@ -121,7 +121,7 @@ module.exports = {
                         });
                     }
 
-                    const container = new ContainerBuilder().setAccentColor("#5865F2");
+                    const container = new ContainerBuilder().setAccentColor(0x5865F2);
 
                     // Header with server icon
                     container.addSectionComponents(section =>
