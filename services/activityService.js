@@ -3,11 +3,13 @@ const db = require('../db');
 // Presence updates arrive in bursts (especially right after a restart).
 // Batch them into a few multi-row upserts instead of one query per user.
 const FLUSH_INTERVAL_MS = 5000;
+const FLUSH_ERROR_LOG_INTERVAL_MS = 60000;
 const MAX_BATCH_SIZE = 100;
 
 let pendingActivity = new Map();
 let flushTimer = null;
 let isFlushing = false;
+let lastFlushErrorLogAt = 0;
 
 async function init() {
     try {
@@ -67,8 +69,12 @@ async function flushActivity() {
                 params
             );
         }
+        lastFlushErrorLogAt = 0;
     } catch (error) {
-        console.error(`[Activity] Failed to flush ${entries.length} activity updates:`, error.message);
+        if (Date.now() - lastFlushErrorLogAt >= FLUSH_ERROR_LOG_INTERVAL_MS) {
+            lastFlushErrorLogAt = Date.now();
+            console.error(`[Activity] Dropping ${entries.length} batched activity updates:`, error.message);
+        }
     } finally {
         isFlushing = false;
         if (pendingActivity.size > 0) {

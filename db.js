@@ -48,9 +48,11 @@ const CONNECTIVITY_ERROR_CODES = new Set([
     'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN'
 ]);
 const UNAVAILABLE_COOLDOWN_MS = 15000;
+const UNAVAILABLE_LOG_INTERVAL_MS = 60000;
 
 let unavailableUntil = 0;
 let lastUnavailableLogAt = 0;
+let databaseDown = false;
 
 function isConnectivityError(err) {
     if (!err) return false;
@@ -65,13 +67,11 @@ function isConnectivityError(err) {
 
 function markDatabaseUnavailable(err) {
     unavailableUntil = Date.now() + UNAVAILABLE_COOLDOWN_MS;
+    databaseDown = true;
 
-    if (Date.now() - lastUnavailableLogAt >= UNAVAILABLE_COOLDOWN_MS) {
+    if (Date.now() - lastUnavailableLogAt >= UNAVAILABLE_LOG_INTERVAL_MS) {
         lastUnavailableLogAt = Date.now();
-        console.error(
-            `[Database] Main database is unreachable; failing fast for ${UNAVAILABLE_COOLDOWN_MS / 1000}s:`,
-            err.message
-        );
+        console.error('[Database] Main database is unreachable, failing fast:', err.message);
     }
 }
 
@@ -84,7 +84,14 @@ async function query(text, params, retries = 3) {
     for (let attempt = 1; attempt <= retries; attempt++) {
         try {
             const result = await pool.query(text, params);
+
+            if (databaseDown) {
+                databaseDown = false;
+                lastUnavailableLogAt = 0;
+                console.log('[Database] Main database is reachable again.');
+            }
             unavailableUntil = 0;
+
             return result;
         } catch (err) {
             if (isConnectivityError(err)) {
