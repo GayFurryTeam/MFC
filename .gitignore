@@ -6,3 +6,7 @@
 .github/instructions/codacy.instructions.md
 /.claude
 codecounter.exe
+
+# Runtime config backup created by /settings
+config.json.bak
+config.json.tmp

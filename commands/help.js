@@ -34,13 +34,19 @@ module.exports = {
                 name: '🛡️ Модерація',
                 description: 'Команди для модераторів',
                 emoji: '🛡️',
-                commands: ['ban', 'kick', 'unban', 'timeout', 'url_blacklist']
+                commands: ['ban', 'kick', 'unban', 'timeout']
             },
             fun: {
                 name: '🎮 Розваги',
                 description: 'Розважальні команди',
                 emoji: '🎮',
                 commands: ['clan', 'offline']
+            },
+            admin: {
+                name: '⚙️ Адміністрування',
+                description: 'Керування ботом та персоналом',
+                emoji: '⚙️',
+                commands: ['settings', 'url_blacklist', 'check']
             }
         };
 

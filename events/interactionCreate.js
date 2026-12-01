@@ -74,6 +74,35 @@ async function fetchGuildPreview(client, guildId) {
 module.exports = {
     name: Events.InteractionCreate,
     execute: async (interaction) => {
+        // Admin settings panel: buttons, select menus and modals with settings_* ids
+        if (interaction.customId?.startsWith('settings_')) {
+            const settingsCommand = interaction.client.commands.get('settings');
+
+            if (settingsCommand?.handleInteraction) {
+                try {
+                    await settingsCommand.handleInteraction(interaction);
+                } catch (error) {
+                    console.error('[Settings] Interaction error:', error);
+                    const payload = {
+                        content: '❌ Не вдалося обробити налаштування.',
+                        flags: MessageFlags.Ephemeral
+                    };
+
+                    if (interaction.replied || interaction.deferred) {
+                        await interaction.followUp(payload).catch(() => null);
+                    } else {
+                        await interaction.reply(payload).catch(() => null);
+                    }
+                }
+            } else {
+                await interaction.reply({
+                    content: '❌ Модуль налаштувань недоступний. Перезапустіть бота.',
+                    flags: MessageFlags.Ephemeral
+                }).catch(() => null);
+            }
+            return;
+        }
+
         // Handle Button Interactions
         if (interaction.isButton()) {
             const customId = interaction.customId;
@@ -471,7 +500,7 @@ module.exports = {
         const allowedChannel = config.channels?.commandsAllowed;
 
         // Commands with ephemeral/modal responses can be used in any channel
-        const channelBypassCommands = ['offer', 'report', 'tag', 'birthday', 'clan', 'ai', 'offline'];
+        const channelBypassCommands = ['offer', 'report', 'tag', 'birthday', 'clan', 'ai', 'offline', 'settings'];
 
         if (allowedChannel && interaction.channelId !== allowedChannel && !channelBypassCommands.includes(interaction.commandName)) {
             return interaction.reply({
