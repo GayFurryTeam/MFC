@@ -1,5 +1,14 @@
 const db = require('../db');
 
+// Presence updates arrive in bursts (especially right after a restart).
+// Batch them into a few multi-row upserts instead of one query per user.
+const FLUSH_INTERVAL_MS = 5000;
+const MAX_BATCH_SIZE = 100;
+
+let pendingActivity = new Map();
+let flushTimer = null;
+let isFlushing = false;
+
 async function init() {
     try {
         await db.query(`
@@ -15,18 +24,61 @@ async function init() {
     }
 }
 
-async function updateActivity(userId, username) {
-    try {
-        await db.query(
-            `INSERT INTO user_activity (user_id, username, last_seen)
-             VALUES ($1, $2, CURRENT_TIMESTAMP)
-             ON CONFLICT (user_id)
-             DO UPDATE SET last_seen = CURRENT_TIMESTAMP, username = $2`,
-            [userId, username]
-        );
-    } catch (error) {
-        console.error(`Failed to update activity for user ${userId}:`, error);
+function scheduleFlush() {
+    if (flushTimer) return;
+
+    flushTimer = setTimeout(() => {
+        flushTimer = null;
+        flushActivity();
+    }, FLUSH_INTERVAL_MS);
+
+    if (typeof flushTimer.unref === 'function') {
+        flushTimer.unref();
     }
+}
+
+function queueActivity(userId, username) {
+    pendingActivity.set(userId, username || userId);
+    scheduleFlush();
+}
+
+async function flushActivity() {
+    if (isFlushing || pendingActivity.size === 0) return;
+
+    isFlushing = true;
+
+    const entries = [...pendingActivity.entries()];
+    pendingActivity.clear();
+
+    try {
+        for (let offset = 0; offset < entries.length; offset += MAX_BATCH_SIZE) {
+            const chunk = entries.slice(offset, offset + MAX_BATCH_SIZE);
+            const params = [];
+            const rows = chunk.map(([userId, username], index) => {
+                params.push(userId, username);
+                return `($${index * 2 + 1}, $${index * 2 + 2}, CURRENT_TIMESTAMP)`;
+            });
+
+            await db.query(
+                `INSERT INTO user_activity (user_id, username, last_seen)
+                 VALUES ${rows.join(', ')}
+                 ON CONFLICT (user_id)
+                 DO UPDATE SET last_seen = CURRENT_TIMESTAMP, username = EXCLUDED.username`,
+                params
+            );
+        }
+    } catch (error) {
+        console.error(`[Activity] Failed to flush ${entries.length} activity updates:`, error.message);
+    } finally {
+        isFlushing = false;
+        if (pendingActivity.size > 0) {
+            scheduleFlush();
+        }
+    }
+}
+
+async function updateActivity(userId, username) {
+    queueActivity(userId, username);
 }
 
 async function getLastSeen(userId) {
@@ -45,5 +97,6 @@ async function getLastSeen(userId) {
 module.exports = {
     init,
     updateActivity,
+    flushActivity,
     getLastSeen
 };

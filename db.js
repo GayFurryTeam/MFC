@@ -31,7 +31,8 @@ const pool = new Pool({
     // Reduced pool size for stability
     max: 5,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
+    connectionTimeoutMillis: 5000,
+    keepAlive: true,
 });
 
 pool.on('error', (err, client) => {
@@ -42,12 +43,56 @@ pool.on('connect', () => {
     console.log('[Database] New connection established');
 });
 
-// Query with automatic retry
+const CONNECTIVITY_ERROR_CODES = new Set([
+    'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND',
+    'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN'
+]);
+const UNAVAILABLE_COOLDOWN_MS = 15000;
+
+let unavailableUntil = 0;
+let lastUnavailableLogAt = 0;
+
+function isConnectivityError(err) {
+    if (!err) return false;
+    if (CONNECTIVITY_ERROR_CODES.has(err.code)) return true;
+
+    const message = String(err.message || '');
+    return message.includes('timeout exceeded when trying to connect')
+        || message.includes('Connection terminated due to connection timeout')
+        || message.includes('Connection terminated unexpectedly')
+        || message.includes('Client has encountered a connection error');
+}
+
+function markDatabaseUnavailable(err) {
+    unavailableUntil = Date.now() + UNAVAILABLE_COOLDOWN_MS;
+
+    if (Date.now() - lastUnavailableLogAt >= UNAVAILABLE_COOLDOWN_MS) {
+        lastUnavailableLogAt = Date.now();
+        console.error(
+            `[Database] Main database is unreachable; failing fast for ${UNAVAILABLE_COOLDOWN_MS / 1000}s:`,
+            err.message
+        );
+    }
+}
+
+// Query with automatic retry and a circuit breaker for connectivity outages
 async function query(text, params, retries = 3) {
+    if (Date.now() < unavailableUntil) {
+        throw new Error('Database temporarily unavailable');
+    }
+
     for (let attempt = 1; attempt <= retries; attempt++) {
         try {
-            return await pool.query(text, params);
+            const result = await pool.query(text, params);
+            unavailableUntil = 0;
+            return result;
         } catch (err) {
+            if (isConnectivityError(err)) {
+                // Retrying an unreachable database only keeps pool slots busy
+                markDatabaseUnavailable(err);
+                throw err;
+            }
+
             console.error(`[Database] Query attempt ${attempt}/${retries} failed:`, err.message);
             if (attempt === retries) {
                 throw err;

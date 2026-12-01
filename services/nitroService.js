@@ -91,8 +91,13 @@ async function runNitroRoleSweep(guild) {
     const roleId = config.roles?.nitroRoleId;
     if (!roleId) return { checked: 0, added: 0, removed: 0, errors: 0, skipped: true };
 
-    const members = await guild.members.fetch();
-    const membersWithNitroRole = members.filter(member =>
+    // The GuildMembers intent fills the cache on ready; only request members
+    // from the gateway when the cache is known to be incomplete.
+    if (guild.members.cache.size < guild.memberCount) {
+        await guild.members.fetch();
+    }
+
+    const membersWithNitroRole = guild.members.cache.filter(member =>
         !member.user.bot && member.roles.cache.has(roleId)
     );
 

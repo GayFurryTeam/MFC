@@ -9,6 +9,7 @@ if (!process.env.DISCORD_TOKEN) {
 }
 const db = require('./db');
 const levelingDb = require('./levelingDb');
+const activityService = require('./services/activityService');
 const { saveCache: saveUserCache } = require('./utils/userCache');
 const { saveCache: saveServerCache } = require('./utils/serverCache');
 
@@ -94,6 +95,9 @@ async function gracefulShutdown(signal) {
         await saveUserCache();
         await saveServerCache();
         console.log('Caches saved.');
+
+        // Flush batched activity updates before closing the pool
+        await activityService.flushActivity().catch(() => null);
 
         // Close database pools
         await db.closePool();
